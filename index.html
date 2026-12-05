@@ -391,6 +391,13 @@
     #menu-panel h1 { font-size:20px; }
     .menu-tagline { font-size:14px; }
   }
+  .nav-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; font-size:13px; font-weight:600; color:#2b2b2b; }
+  .nav-row .btn.nav-btn { margin-top:0; font-size:13px; padding:7px 12px; }
+  #bigmap { position:fixed; inset:0; z-index:12; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,18,32,.55); pointer-events:none; }
+  #bigmap canvas { max-width:94vw; max-height:84vh; border:4px solid #cfc6b4; outline:3px solid #fff; outline-offset:-8px;
+    box-shadow:0 0 0 3px #3d3a34, 0 12px 40px rgba(0,0,0,.5); image-rendering:pixelated; background:#f2eadb; }
+  #bigmap p { margin-top:10px; color:#fff; font-size:14px; text-shadow:0 1px 3px #000; }
   #quests { display:none !important; }   /* 旧任务清单已由任务日志（J）取代 */
 </style>
 <link rel="stylesheet" href="src/ui/ui.css">
@@ -403,7 +410,8 @@
 
 <div id="crosshair"></div>
 <div id="pos"></div>
-<canvas id="minimap" width="180" height="72"></canvas>
+<canvas id="minimap" width="180" height="156"></canvas>
+<div id="bigmap" class="hidden"><canvas id="bigmap-canvas"></canvas><p id="bigmap-hint"></p></div>
 <canvas id="compass" width="300" height="32"></canvas>
 <div id="chip"><span id="chip-main"></span><span id="chip-cm"></span><span id="chip-timer"></span><span id="chip-mp"></span></div>
 <div id="prompt"><kbd>E</kbd><span id="prompt-text"></span></div>
@@ -425,6 +433,7 @@
     <button class="tbtn" id="tb-place">🧱</button>
     <button class="tbtn" id="tb-act">💬</button>
     <button class="tbtn" id="tb-photo">📷</button>
+    <button class="tbtn" id="tb-map">🗺</button>
     <button class="tbtn" id="tb-quest">📜</button>
   </div>
   <button id="tb-menu">☰</button>
@@ -463,6 +472,11 @@
     <div class="menu-start">
       <div class="mp-line"><span id="lbl-name"></span><input id="player-name" maxlength="12" placeholder="Steve"></div>
       <button class="btn big" id="btn-start"></button>
+      <div class="nav-row"><span id="nav-lbl"></span>
+        <button class="btn gray nav-btn" data-spot="c2" id="nav-c2"></button>
+        <button class="btn gray nav-btn" data-spot="c3" id="nav-c3"></button>
+        <button class="btn gray nav-btn" data-spot="all" id="nav-all"></button>
+      </div>
       <div class="menu-secondary">
         <button class="btn gray" id="btn-ad"></button>
         <label class="tts-toggle" id="ad-loop-row">
@@ -640,7 +654,9 @@ zh: {
   features:['🟨 10 个金色信息方块：园区建筑设计小课堂','💬 20 多位角色：创办人、讲师、工程师……走过去按 <kbd>E</kbd>（或 💬）聊天','💻 DataMine IT 问答：四楼电脑室的 10 道题','🎓 ViTrox Education：课程介绍亭 + 学院故事步道','🌸 日式庭园与 ♨ 露天温泉','🏗️ 东北角按规划图新建的大楼，可以一路走上屋顶','⏱️ 20 分钟挑战：完成任务赢得称号'],
   howTo:'🎮 操作说明', aboutT:'ℹ️ 关于这个世界', settingsT:'⚙️ 设置',
   tk1:'移动', tv1:'左下角摇杆', tk2:'转视角', tv2:'在屏幕右侧拖动', tk3:'跳跃 / 飞行', tv3:'⬆ 跳跃 · ✈ 飞行（⬇ 下降）',
-  tk4:'挖 / 放方块', tv4:'⛏ 挖掉方块 · 🧱 放置方块', tk5:'互动 / 菜单', tv5:'💬 对话、阅读 · 📷 拍照 · ☰ 菜单',
+  tk4:'挖 / 放方块', tv4:'⛏ 挖掉方块 · 🧱 放置方块', tk5:'互动 / 菜单', tv5:'💬 对话、阅读 · 📷 拍照 · 🗺 地图 · ☰ 菜单',
+  questC3:'🏗️ Campus 3.0 探索：读完新园区的信息亭（{n}/{total}）', questC3Done:'🏗️ 你逛遍了 Campus 3.0 的所有信息亭！',
+  navLbl:'快速出发：', navC2:'🏛️ 逛 Campus 2.0', navC3:'🏗️ 逛 Campus 3.0', navAll:'🗺️ 俯瞰整个园区', bigmapHint:'按 N 关闭地图 · 按 Esc 回菜单可快速出发到 Campus 2.0 / 3.0',
   h1:'方块教育世界',
   sub:'VitroxCraft — 网页版 Minecraft 教育体验 · 槟城峇都交湾 (Batu Kawan, Penang)',
   desc:'本世界以 <b>CYC Architect 设计的 ViTrox Campus 2.0</b> 为蓝本：中央圆形露天庭院、放射状布局、环形景观坡道、与圆形体量相交的矩形生产办公楼，以及无门的开放式入口，东侧还有扩建的 Campus 3.0 与鱼池庭院。走进园区，找到 <b>10 个金色信息方块</b>，按 <kbd>E</kbd> 学习每一处的建筑设计理念！园区会随时间在白天与夜晚之间切换，室内的吸顶灯会在夜晚自动点亮，还有轻柔的环境音效相伴。',
@@ -649,7 +665,7 @@ zh: {
   k3:'破坏 / 放置方块', v3:'鼠标 <b>左键</b> / <b>右键</b>',
   k4:'选择方块', v4:'数字键 <kbd>1</kbd>–<kbd>9</kbd> 或滚轮',
   k5:'飞行模式', v5:'<kbd>F</kbd> 切换（空格上升，<kbd>Shift</kbd> 下降）',
-  k6:'互动 / 任务列表', v6:'<kbd>E</kbd> 阅读信息点 · <kbd>Q</kbd> 任务列表',
+  k6:'互动 / 任务列表', v6:'<kbd>E</kbd> 阅读信息点 · <kbd>Q</kbd> 任务列表 · <kbd>N</kbd> 园区大地图',
   k7:'音效 / 拍照模式', v7:'<kbd>M</kbd> 静音 · <kbd>P</kbd> 拍照模式（<kbd>Enter</kbd> 拍照）',
   lockTitle:'🔒 请输入密码', lockDesc:'输入正确的密码后才能开始游戏。',
   lockPlaceholder:'密码', lockBtn:'解锁', lockWrong:'❌ 密码错误，请重试',
@@ -744,7 +760,9 @@ en: {
   features:['🟨 10 golden info blocks — bite-size architecture lessons','💬 20+ characters — founders, lecturers, engineers… walk up and press <kbd>E</kbd> (or tap 💬)','💻 DataMine IT quiz — 10 questions in the 4th-floor computer rooms','🎓 ViTrox Education — programme kiosks and the College Story trail','🌸 A Japanese garden and a ♨ open-air onsen','🏗️ New masterplan buildings in the north-east — climb all the way to the roof','⏱️ 20-minute challenge — finish the quests to earn a title'],
   howTo:'🎮 How to play', aboutT:'ℹ️ About this world', settingsT:'⚙️ Settings',
   tk1:'Move', tv1:'Joystick, bottom-left', tk2:'Look around', tv2:'Drag on the right side of the screen', tk3:'Jump / Fly', tv3:'⬆ jump · ✈ fly (⬇ to go down)',
-  tk4:'Break / Place', tv4:'⛏ break a block · 🧱 place a block', tk5:'Interact / Menu', tv5:'💬 talk & read · 📷 photo · ☰ menu',
+  tk4:'Break / Place', tv4:'⛏ break a block · 🧱 place a block', tk5:'Interact / Menu', tv5:'💬 talk & read · 📷 photo · 🗺 map · ☰ menu',
+  questC3:'🏗️ Campus 3.0 Explorer: read the new district\'s info kiosks ({n}/{total})', questC3Done:'🏗️ You have visited every Campus 3.0 info kiosk!',
+  navLbl:'Start at:', navC2:'🏛️ Explore Campus 2.0', navC3:'🏗️ Explore Campus 3.0', navAll:'🗺️ Whole ViTrox Campus', bigmapHint:'Press N to close the map · Esc opens the menu for quick travel to Campus 2.0 / 3.0',
   h1:'Block Education World',
   sub:'VitroxCraft — a web Minecraft education experience · Batu Kawan, Penang',
   desc:'This world is modelled on <b>ViTrox Campus 2.0 by CYC Architect</b>: a central circular open courtyard, a radial layout, a circular landscape ramp, rectangular production/office blocks intersecting the circle, an open doorless entrance — plus the Campus 3.0 expansion with its fish-pond court to the east. Explore the campus, find the <b>10 golden info blocks</b> and press <kbd>E</kbd> to learn the design idea behind each spot! The campus shifts between day and night over time, indoor ceiling lamps switch on automatically after dark, and a soft ambient soundtrack plays as you explore.',
@@ -753,7 +771,7 @@ en: {
   k3:'Break / Place blocks', v3:'Mouse <b>left</b> / <b>right</b> button',
   k4:'Select block', v4:'Keys <kbd>1</kbd>–<kbd>9</kbd> or scroll wheel',
   k5:'Fly mode', v5:'<kbd>F</kbd> to toggle (Space up, <kbd>Shift</kbd> down)',
-  k6:'Interact / Quests', v6:'<kbd>E</kbd> read info point · <kbd>Q</kbd> quest list',
+  k6:'Interact / Quests', v6:'<kbd>E</kbd> read info point · <kbd>Q</kbd> quest list · <kbd>N</kbd> campus map',
   k7:'Sound / Photo mode', v7:'<kbd>M</kbd> mute · <kbd>P</kbd> photo mode (<kbd>Enter</kbd> to capture)',
   lockTitle:'🔒 Enter Password', lockDesc:'Enter the correct password to start the game.',
   lockPlaceholder:'Password', lockBtn:'Unlock', lockWrong:'❌ Wrong password, try again',
@@ -848,7 +866,9 @@ ms: {
   features:['🟨 10 blok maklumat emas — pelajaran ringkas seni bina','💬 20+ watak — pengasas, pensyarah, jurutera… dekati dan tekan <kbd>E</kbd> (atau ketik 💬)','💻 Kuiz IT DataMine — 10 soalan di bilik komputer tingkat 4','🎓 ViTrox Education — kiosk program dan laluan Kisah Kolej','🌸 Taman Jepun dan ♨ onsen terbuka','🏗️ Bangunan pelan induk baharu di timur laut — naik sampai ke bumbung','⏱️ Cabaran 20 minit — selesaikan misi untuk mendapat gelaran'],
   howTo:'🎮 Cara bermain', aboutT:'ℹ️ Tentang dunia ini', settingsT:'⚙️ Tetapan',
   tk1:'Gerak', tv1:'Kayu bedik, kiri bawah', tk2:'Lihat sekeliling', tv2:'Seret di sebelah kanan skrin', tk3:'Lompat / Terbang', tv3:'⬆ lompat · ✈ terbang (⬇ untuk turun)',
-  tk4:'Pecah / Letak', tv4:'⛏ pecahkan blok · 🧱 letak blok', tk5:'Interaksi / Menu', tv5:'💬 berbual & baca · 📷 foto · ☰ menu',
+  tk4:'Pecah / Letak', tv4:'⛏ pecahkan blok · 🧱 letak blok', tk5:'Interaksi / Menu', tv5:'💬 berbual & baca · 📷 foto · 🗺 peta · ☰ menu',
+  questC3:'🏗️ Penjelajah Campus 3.0: baca kiosk maklumat daerah baharu ({n}/{total})', questC3Done:'🏗️ Anda telah melawat setiap kiosk maklumat Campus 3.0!',
+  navLbl:'Mula di:', navC2:'🏛️ Jelajah Campus 2.0', navC3:'🏗️ Jelajah Campus 3.0', navAll:'🗺️ Seluruh Kampus ViTrox', bigmapHint:'Tekan N untuk tutup peta · Esc buka menu untuk perjalanan pantas ke Campus 2.0 / 3.0',
   h1:'Dunia Pendidikan Blok',
   sub:'VitroxCraft — pengalaman pendidikan Minecraft versi web · Batu Kawan, Pulau Pinang',
   desc:'Dunia ini berdasarkan <b>ViTrox Campus 2.0 rekaan CYC Architect</b>: laman dalaman bulat di tengah, susun atur jejari, tanjakan landskap membulat, blok pejabat/kilang segi empat yang bersilang dengan bentuk bulat, pintu masuk terbuka tanpa pintu — serta pengembangan Campus 3.0 dengan laman kolam ikannya di timur. Jelajahi kampus, cari <b>10 blok maklumat emas</b> dan tekan <kbd>E</kbd> untuk mempelajari idea reka bentuk setiap lokasi! Kampus beralih antara siang dan malam mengikut masa, lampu siling dalam bangunan menyala secara automatik selepas gelap, dan muzik latar yang lembut dimainkan semasa anda meneroka.',
@@ -857,7 +877,7 @@ ms: {
   k3:'Pecah / Letak blok', v3:'Butang <b>kiri</b> / <b>kanan</b> tetikus',
   k4:'Pilih blok', v4:'Kekunci <kbd>1</kbd>–<kbd>9</kbd> atau roda tetikus',
   k5:'Mod terbang', v5:'<kbd>F</kbd> untuk tukar (Space naik, <kbd>Shift</kbd> turun)',
-  k6:'Interaksi / Tugasan', v6:'<kbd>E</kbd> baca titik maklumat · <kbd>Q</kbd> senarai tugasan',
+  k6:'Interaksi / Tugasan', v6:'<kbd>E</kbd> baca titik maklumat · <kbd>Q</kbd> senarai tugasan · <kbd>N</kbd> peta kampus',
   k7:'Bunyi / Mod foto', v7:'<kbd>M</kbd> senyap · <kbd>P</kbd> mod foto (<kbd>Enter</kbd> ambil gambar)',
   lockTitle:'🔒 Masukkan Kata Laluan', lockDesc:'Masukkan kata laluan yang betul untuk mula bermain.',
   lockPlaceholder:'Kata laluan', lockBtn:'Buka Kunci', lockWrong:'❌ Kata laluan salah, cuba lagi',
@@ -1148,7 +1168,10 @@ function noisy(ox,oy,r,g,b,v,rand,alpha){
 /* ================================================================
    体素世界数据
 ================================================================ */
-const WORLD = { minX:-108, maxX:215, minZ:-64, maxZ:64, sizeY:40 };
+// 世界向北扩展（minZ -64 → -216）：按卫星图，Campus 3.0 工地在 Campus 2.0 北侧、E28 高速公路之间；原有建筑坐标一律不变
+const WORLD = { minX:-108, maxX:215, minZ:-216, maxZ:64, sizeY:40 };
+const CAMPUS3 = { x0:30, x1:212, z0:-200, z1:-76 };  // Campus 3.0 主园区（含外圈环路）
+let ZOFF = 0;    // 生成 Campus 3.0 时临时设为 -272：园区按本地坐标（z 72–196）编写，整体平移到北侧 z -200 – -76
 const SX = WORLD.maxX-WORLD.minX+1, SZ = WORLD.maxZ-WORLD.minZ+1, SY = WORLD.sizeY;
 const vox = new Uint8Array(SX*SY*SZ);
 
@@ -1156,8 +1179,8 @@ function inBounds(x,y,z){
   return x>=WORLD.minX && x<=WORLD.maxX && z>=WORLD.minZ && z<=WORLD.maxZ && y>=0 && y<SY;
 }
 function idx(x,y,z){ return ((y*SZ)+(z-WORLD.minZ))*SX + (x-WORLD.minX); }
-function get(x,y,z){ return inBounds(x,y,z) ? vox[idx(x,y,z)] : B.AIR; }
-function set(x,y,z,t){ if(inBounds(x,y,z)) vox[idx(x,y,z)] = t; }
+function get(x,y,z){ z+=ZOFF; return inBounds(x,y,z) ? vox[idx(x,y,z)] : B.AIR; }
+function set(x,y,z,t){ z+=ZOFF; if(inBounds(x,y,z)) vox[idx(x,y,z)] = t; }
 /* 车辆与检测设备（Mod 风格网格模型，不占体素；碰撞用虚拟格子） */
 const CARS = [];
 const MACHINES = [];
@@ -1409,11 +1432,11 @@ function placeComputer(x,z,facing,floorY=4,kind=null){
 }
 
 function placeLamp(x,y,z){                // 室内吸顶灯：登记位置，网格与昼夜变化统一在 buildCarMeshes()/updateDayNight() 处理
-  NIGHT_LAMPS.push({ x, y, z });
+  NIGHT_LAMPS.push({ x, y, z:z+ZOFF });
 }
 
 function placeOutdoorLamp(x,y,z){         // 室外灯柱：登记位置，只叠加光晕（灯罩方块本身已经是黄色，不需要额外灯罩网格）
-  OUTDOOR_LAMPS.push({ x, y, z });
+  OUTDOOR_LAMPS.push({ x, y, z:z+ZOFF });
 }
 
 function buildBox(x0,x1,z0,z1,storeys,openings){
@@ -1949,44 +1972,45 @@ function generate(){
     decorateJapaneseGarden(177,25);
   }
 
+  /* ---- 通用建筑工具（6.76 东北楼群与 6.9 Campus 3.0 主园区共用）---- */
+  // 通用体量：inside(x,z) 决定平面形状，邻格在形状之外的格子就是外墙（也包括中庭的内墙）
+  const volume = (x0,x1,z0,z1,inside,storeys,roofFn,avoid)=>{
+    const yTop=3+storeys*4;
+    for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){
+      if(!inside(x,z)) continue;
+      for(let y=4;y<SY;y++) set(x,y,z,B.AIR);
+      set(x,3,z,B.TILE);
+      for(let s=1;s<=storeys;s++) set(x,3+s*4,z,B.WHITE);
+      const edge = !inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
+      if(edge){
+        const pil = (x+z)%6===0;
+        for(let y=4;y<yTop;y++){ const k=(y-4)%4; set(x,y,z,(pil||k===0||k===3)?B.WHITE:B.GLASS); }
+        set(x,yTop,z,B.BLUE); set(x,yTop+1,z,B.WHITE);
+      }else{
+        roofFn(x,z,yTop);
+        if(x%7===0 && z%7===0 && !(avoid && x>=avoid[0]&&x<=avoid[1]&&z>=avoid[2]&&z<=avoid[3]))
+          for(let s=0;s<storeys;s++) placeLamp(x+0.5, 3+s*4+3.3, z+0.5);
+      }
+    }
+  };
+  // 双跑楼梯：每步 1 格高（跳跃高度约 1.3 格），上楼梯口把上一层楼板挖开，一直通到屋顶
+  const stairsZ = (xa,xb,zs,storeys)=>{
+    for(let s=0;s<storeys;s++){
+      const F=3+s*4, lane=(s%2===0)?xa:xb;
+      for(let j=0;j<4;j++){
+        const z=(s%2===0)? zs+j : zs+3-j;
+        set(lane,F+4,z,B.AIR);
+        for(let y=F+1;y<=F+1+j;y++) set(lane,y,z,B.WHITE);
+        if(s===storeys-1) for(let y=F+5;y<=F+6;y++) set(lane,y,z,B.AIR);   // 屋顶口上方不留绿化
+      }
+    }
+  };
+  const doorway = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR); };
+  const plaza = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) set(x,3,z,B.TILE); };
+
   /* ---- 6.76 参照规划鸟瞰图新增的四组建筑（东北侧）：圆环天井塔、三角天窗楼、C 形庭院楼、光伏板楼群 ---- */
   {
     const mr = mulberry32(9090);          // 独立随机源：不影响其余场景的随机序列
-    // 通用体量：inside(x,z) 决定平面形状，邻格在形状之外的格子就是外墙（也包括中庭的内墙）
-    const volume = (x0,x1,z0,z1,inside,storeys,roofFn,avoid)=>{
-      const yTop=3+storeys*4;
-      for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){
-        if(!inside(x,z)) continue;
-        for(let y=4;y<SY;y++) set(x,y,z,B.AIR);
-        set(x,3,z,B.TILE);
-        for(let s=1;s<=storeys;s++) set(x,3+s*4,z,B.WHITE);
-        const edge = !inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
-        if(edge){
-          const pil = (x+z)%6===0;
-          for(let y=4;y<yTop;y++){ const k=(y-4)%4; set(x,y,z,(pil||k===0||k===3)?B.WHITE:B.GLASS); }
-          set(x,yTop,z,B.BLUE); set(x,yTop+1,z,B.WHITE);
-        }else{
-          roofFn(x,z,yTop);
-          if(x%7===0 && z%7===0 && !(avoid && x>=avoid[0]&&x<=avoid[1]&&z>=avoid[2]&&z<=avoid[3]))
-            for(let s=0;s<storeys;s++) placeLamp(x+0.5, 3+s*4+3.3, z+0.5);
-        }
-      }
-    };
-    // 双跑楼梯：每步 1 格高（跳跃高度约 1.3 格），上楼梯口把上一层楼板挖开，一直通到屋顶
-    const stairsZ = (xa,xb,zs,storeys)=>{
-      for(let s=0;s<storeys;s++){
-        const F=3+s*4, lane=(s%2===0)?xa:xb;
-        for(let j=0;j<4;j++){
-          const z=(s%2===0)? zs+j : zs+3-j;
-          set(lane,F+4,z,B.AIR);
-          for(let y=F+1;y<=F+1+j;y++) set(lane,y,z,B.WHITE);
-          if(s===storeys-1) for(let y=F+5;y<=F+6;y++) set(lane,y,z,B.AIR);   // 屋顶口上方不留绿化
-        }
-      }
-    };
-    const doorway = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR); };
-    const plaza = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) set(x,3,z,B.TILE); };
-
     // ① 圆形主楼（参照近景效果图）：首层通透玻璃 + 白色基座环，上部铜木色竖向百叶外立面，
     //    屋顶绿篱女儿墙 + 白色步行环 + 平铺草坪环 + 中央圆形采光天窗，东侧玻璃雨棚接落客环岛
     {
@@ -2110,6 +2134,272 @@ function generate(){
     if(Math.abs(x)<7&&z>20) continue;           // 主入口步道
     if(get(x,3,z)!==B.GRASS) continue;
     placeTree(x,z,rand); planted++;
+  }
+
+  /* ---- 6.9 ViTrox Campus 3.0 主园区（按卫星图位于 Campus 2.0 北侧的新地块，建筑参照规划鸟瞰图与近景效果图）----
+     放在随机种树之后、且只用自己的随机源：Campus 2.0 与东翼的树木、车辆位置完全不变。
+     园区内部按本地坐标 z 72–196 编写，生成时 ZOFF=-272 整体平移到 z -200 – -76（CAMPUS3）。
+     布局：外圈环路；西北包着一栋弧形「回旋镖」研发大楼（内侧逐层退台、屋顶光伏），中央是木百叶圆楼，
+     东侧两栋白色办公楼（三楼连廊相接）、研究厂房、玻璃车棚，朝 Campus 2.0 一侧是落客环岛与停车场 */
+  ZOFF = CAMPUS3.z0 - 72;
+  try{
+    const dr = mulberry32(3030);
+    const RX0=30, RX1=212, RZ0=72, RZ1=196;           // 本地坐标
+    const clearAbove = (x,z,h=14)=>{ for(let y=4;y<=h;y++) set(x,y,z,B.AIR); };
+    const road = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){ set(x,3,z,B.ASPHALT); clearAbove(x,z); } };
+    const walk = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) set(x,3,z,B.PATH); };
+    const tree = (x,z)=>{ if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR && get(x,5,z)===B.AIR) placeTree(x,z,dr); };
+    const car = (x0,z0,alongX)=>{                       // 与 placeCar 相同，但用本园区自己的随机源；碰撞格换算成世界坐标
+      const col=CAR_PAINTS[Math.floor(dr()*CAR_PAINTS.length)], suv=dr()<0.4;
+      for(let w=0;w<2;w++) for(let l=0;l<5;l++) carCells.add((alongX?x0+l:x0+w)+','+((alongX?z0+w:z0+l)+ZOFF));
+      CARS.push({ x:alongX?x0+2.5:x0+1, z:(alongX?z0+1:z0+2.5)+ZOFF,
+        rot: alongX ? (dr()<0.5?Math.PI/2:-Math.PI/2) : (dr()<0.5?0:Math.PI), col, suv });
+    };
+    const lampPost = (x,z)=>{ if(get(x,4,z)!==B.AIR) return; for(let y=4;y<=8;y++) set(x,y,z,B.STEEL); set(x,9,z,B.YELLOW); placeOutdoorLamp(x+0.5,9.5,z+0.5); };
+
+    // ── 道路：外圈环路（7 格宽、中心虚线）──
+    road(RX0,RX1,RZ0,RZ0+6); road(RX0,RX1,RZ1-6,RZ1); road(RX0,RX0+6,RZ0,RZ1); road(RX1-6,RX1,RZ0,RZ1);
+    for(let x=RX0;x<=RX1;x++) if(x%4<2){ set(x,3,RZ0+3,B.WHITE); set(x,3,RZ1-3,B.WHITE); }
+    for(let z=RZ0;z<=RZ1;z++) if(z%4<2){ set(RX0+3,3,z,B.WHITE); set(RX1-3,3,z,B.WHITE); }
+    // 园区北侧（靠高速公路一侧）的林荫步行道
+    for(let x=RX0+7;x<=RX1-7;x++) for(let z=RZ0+10;z<=RZ0+12;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);
+    for(let x=RX0+12;x<=RX1-10;x+=8){ tree(x,RZ0+8); tree(x+4,RZ0+15); }
+
+    // ── ① 弧形研发大楼（回旋镖形）：中心线 = 南端尖角 → 向北直段 → 圆弧转角 → 向东直段 ──
+    {
+      const pts=[];                                     // 中心线采样点：{x,z,dx,dz,s}
+      const push=(x,z,dx,dz)=>{ const L=Math.hypot(dx,dz); const prev=pts[pts.length-1];
+        pts.push({x,z,dx:dx/L,dz:dz/L,s: prev ? prev.s+Math.hypot(x-prev.x,z-prev.z) : 0}); };
+      for(let z=183;z>=118;z-=0.5) push(56,z,0,-1);
+      for(let a=180;a<=270;a+=1.5){ const r=a*Math.PI/180; push(78+22*Math.cos(r),118+22*Math.sin(r),-Math.sin(r),Math.cos(r)); }
+      for(let x=78.5;x<=130;x+=0.5) push(x,96,1,0);
+      const Lend=pts[pts.length-1].s, HW=8, ST=5;
+      const nAt=(x,z)=>{                                // 该格覆盖几层（内侧每层退 2 格形成退台）
+        let best=null, bd=1e9;
+        for(const q of pts){ const d=(x-q.x)**2+(z-q.z)**2; if(d<bd){ bd=d; best=q; } }
+        const along=(x-best.x)*best.dx+(z-best.z)*best.dz;
+        if((best.s<0.3 && along<-0.5) || (best.s>Lend-0.3 && along>0.5)) return 0;
+        const sd=(x-best.x)*(-best.dz)+(z-best.z)*best.dx;   // >0 = 内侧（东/南）
+        const hw=HW*Math.min(1,best.s/14);                    // 南端收成尖角
+        if(sd<-hw || sd>hw) return 0;
+        return Math.max(0, Math.min(ST, Math.floor((hw-sd)/2)+1));
+      };
+      const X0=46,X1=140,Z0=86,Z1=186;
+      const N=new Map(); const key=(x,z)=>x+','+z;
+      for(let x=X0;x<=X1;x++) for(let z=Z0;z<=Z1;z++){ const n=nAt(x,z); if(n) N.set(key(x,z),n); }
+      const nn=(x,z)=>N.get(key(x,z))||0;
+      for(const [k,n] of N){
+        const [x,z]=k.split(',').map(Number);
+        clearAbove(x,z,SY-1);
+        set(x,3,z,B.TILE);
+        for(let s2=1;s2<=n;s2++) set(x,3+s2*4,z,B.WHITE);
+        const lowNb=Math.min(nn(x+1,z),nn(x-1,z),nn(x,z+1),nn(x,z-1));
+        for(let k2=0;k2<n;k2++){
+          if(lowNb>k2) continue;                        // 这一层四周都还有楼 → 室内
+          for(let y=4+k2*4;y<=6+k2*4;y++) set(x,y,z, ((x*3+z)%7===0 || y===4+k2*4) ? B.WHITE : B.GLASS);
+        }
+        const yTop=3+n*4;
+        if(n===ST){                                       // 屋顶：光伏 + 女儿墙
+          set(x,yTop+1,z, lowNb<ST ? B.WHITE : ((x+z)%5===0 ? B.WHITE : B.SOLAR));
+        }else if(lowNb<n) set(x,yTop+1,z,B.LEAF);          // 退台外沿的种植槽
+        if(lowNb>=n && x%7===0 && z%7===0) for(let s2=0;s2<n;s2++) placeLamp(x+0.5,3+s2*4+3.3,z+0.5);
+      }
+      // 出入口：西翼内侧（朝圆楼）、西翼外侧（朝停车场）、北翼内侧、北翼外侧（朝步行道）
+      doorway(63,65,139,141); doorway(47,49,121,123); doorway(104,106,103,105); doorway(100,102,87,89);
+      stairsZ(52,53,150,ST);
+    }
+    // ── ② 混凝土楼梯塔（竖向玻璃细缝），立在弧楼内侧草坪上 ──
+    for(let x=82;x<=88;x++) for(let z=108;z<=114;z++){
+      clearAbove(x,z,32); set(x,3,z,B.TILE);
+      const edge=(x===82||x===88||z===108||z===114);
+      if(edge) for(let y=4;y<=29;y++) set(x,y,z, (z===114 && (x===84||x===86) && y>=8) ? B.GLASS : B.GRAY);
+      set(x,30,z,B.GRAY);
+    }
+    doorway(84,86,114,114);
+
+    // ── ③ 中央圆楼：环形 5 层，中心是露天圆形庭院（内圈玻璃幕墙）；外立面首层玻璃 + 白色基座、上部木色竖向百叶，
+    //       屋顶外圈绿篱 + 白色步道 + 草坪环，内圈玻璃栏杆俯瞰庭院 ──
+    const DX=114, DZ=142, DR=15, DRI=6, DST=5, DTOP=3+DST*4;
+    {
+      const inside=(x,z)=>{ const r=Math.hypot(x-DX,z-DZ); return r<=DR+0.4 && r>=DRI; };
+      volume(DX-DR-1,DX+DR+1,DZ-DR-1,DZ+DR+1,inside,DST,()=>{},[124,125,137,143]);
+      for(let x=DX-DR-1;x<=DX+DR+1;x++) for(let z=DZ-DR-1;z<=DZ+DR+1;z++){
+        if(!inside(x,z)) continue;
+        const r=Math.hypot(x-DX,z-DZ);
+        const edge=!inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
+        if(edge && r<DRI+1.5){                            // 内圈：通高玻璃幕墙 + 每层白色楼板线，屋顶玻璃栏杆
+          for(let y=4;y<DTOP;y++) set(x,y,z, (y-4)%4===3 ? B.WHITE : B.GLASS);
+          set(x,DTOP,z,B.WHITE); set(x,DTOP+1,z,B.GLASS);
+        }else if(edge){
+          const fin=Math.floor((Math.atan2(z-DZ,x-DX)+Math.PI)*DR*0.9)%2===0;
+          for(let y=4;y<=7;y++) set(x,y,z, y===7 ? B.WHITE : ((x+z)%5===0 ? B.WHITE : B.GLASS));
+          for(let y=8;y<DTOP;y++) set(x,y,z, (y-8)%4===3 ? B.WHITE : (fin ? B.PLANK : B.GLASS));   // 百叶 + 每层白色横带
+          set(x,DTOP,z,B.WHITE); set(x,DTOP+1,z,B.LEAF);
+        }else if(r>9 && r<=13) set(x,DTOP,z,B.GRASS);
+      }
+      // 露天庭院：草坪 + 圆形水池 + 两棵树；北门直通庭院
+      for(let x=DX-DRI;x<=DX+DRI;x++) for(let z=DZ-DRI;z<=DZ+DRI;z++){
+        const r=Math.hypot(x-DX,z-DZ); if(r>=DRI) continue;
+        clearAbove(x,z,SY-1);
+        set(x,3,z, r<2.3 ? B.WATER : (r<3 ? B.STONE : B.GRASS));
+        if(r<2.3) set(x,2,z,B.STONE);
+      }
+      placeTree(DX-4,DZ+2,dr); placeTree(DX+3,DZ-4,dr);
+      doorway(DX-1,DX+1,DZ-DRI-1,DZ-DRI+1);
+      doorway(DX-1,DX+1,DZ-DR-1,DZ-DR+1);              // 北门（朝楼梯塔 / 弧楼）
+      doorway(DX-DR-1,DX-DR+1,DZ-1,DZ+1);              // 西门（朝弧楼西翼）
+      stairsZ(124,125,138,DST);
+      // 东南方向的扇形玻璃雨棚
+      for(let x=DX;x<=DX+DR+10;x++) for(let z=DZ;z<=DZ+DR+10;z++){
+        const r=Math.hypot(x-DX,z-DZ), a=Math.atan2(z-DZ,x-DX)*180/Math.PI;
+        if(r<=DR+0.6 || r>DR+8 || a<28 || a>62) continue;
+        set(x,3,z,B.TILE);
+        const rim = r>DR+7 || a<31 || a>59;
+        set(x,8,z, rim ? B.STEEL : B.GLASS);
+        if(rim && r>DR+7 && (x+z)%3===0) for(let y=4;y<=7;y++) set(x,y,z,B.STEEL);
+      }
+      const ca=45*Math.PI/180, sx=Math.round(DX+DR*Math.cos(ca)), sz=Math.round(DZ+DR*Math.sin(ca));
+      for(let x=sx-2;x<=sx;x++) for(let z=sz-2;z<=sz;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR);   // 东南主入口
+    }
+    // 落客环岛 + 南向车道
+    const RBX=135, RBZ=164;
+    for(let x=RBX-6;x<=RBX+6;x++) for(let z=RBZ-6;z<=RBZ+6;z++){
+      const r=Math.hypot(x-RBX,z-RBZ);
+      if(r<=6.2){ clearAbove(x,z); set(x,3,z, r<2.4 ? B.GRASS : B.ASPHALT); }
+    }
+    placeTree(RBX,RBZ,dr);
+    road(133,137,RBZ+6,RZ1-7);
+    road(RBX+6,156,RBZ-2,RBZ+2);
+
+    // ── ④ 白色办公楼 A（6 层）与 B（5 层，屋顶光伏 + 绿化边），三楼连廊相接 ──
+    slab30(138,162,100,122,6,[{x0:148,x1:150,z0:122,z1:122,y1:6},{x0:148,x1:150,z0:100,z1:100,y1:6}]);
+    stairsZ(139,140,103,6);
+    slab30(172,200,114,142,5,[{x0:184,x1:186,z0:142,z1:142,y1:6},{x0:172,x1:172,z0:126,z1:128,y1:6}]);
+    for(let x=173;x<=199;x++) for(let z=115;z<=141;z++)
+      if(x===173||x===199||z===115||z===141) set(x,24,z,B.LEAF);              // 屋顶绿化边（先放，楼梯口再把它挖开）
+    stairsZ(173,174,117,5);
+    for(let x=163;x<=171;x++) for(let z=116;z<=120;z++){                      // 三楼连廊
+      clearAbove(x,z,16);
+      set(x,11,z,B.WHITE); set(x,15,z,B.WHITE);
+      if(z===116||z===120) for(let y=12;y<=14;y++) set(x,y,z,B.GLASS);
+    }
+    for(let z=117;z<=119;z++) for(let y=12;y<=14;y++){ set(162,y,z,B.AIR); set(172,y,z,B.AIR); }
+
+    // ── ⑤ 研究厂房：高跨单层，锯齿形屋顶（光伏 + 北向采光玻璃），北面三扇卷帘门 ──
+    {
+      const hx0=168,hx1=200,hz0=86,hz1=106;
+      for(let x=hx0;x<=hx1;x++) for(let z=hz0;z<=hz1;z++){
+        clearAbove(x,z,SY-1); set(x,3,z,B.TILE);
+        const edge=(x===hx0||x===hx1||z===hz0||z===hz1);
+        if(edge) for(let y=4;y<=15;y++) set(x,y,z, y<=5 ? B.GRAY : (y===10||y===15 ? B.WHITE : ((x+z)%6===0 ? B.WHITE : (y>=11&&y<=13 ? B.GLASS : B.WHITE))));
+        const k=(z-hz0)%4;
+        set(x,16,z, k===3 ? B.GLASS : B.SOLAR);
+        if(k===1||k===2) set(x,17,z,B.SOLAR);
+      }
+      for(const dx0 of [172,182,192]) for(let x=dx0;x<=dx0+4;x++) for(let y=4;y<=9;y++) set(x,y,hz0,B.STEEL);   // 卷帘门
+      doorway(183,185,hz1,hz1);
+      for(const [mx,mz] of [[175,92],[175,99],[188,92],[188,99],[194,96]]){     // 室内实验设备
+        for(let x=mx;x<=mx+2;x++) for(let z=mz;z<=mz+2;z++){ set(x,4,z,B.GRAY); set(x,5,z,(x+z)%2?B.STEEL:B.BLUE); }
+      }
+      for(let x=172;x<=196;x+=8) for(let z=90;z<=102;z+=6) placeLamp(x+0.5,14.6,z+0.5);
+    }
+
+    // 厂房北侧装卸场（卷帘门前的硬地 + 防撞柱），西侧 3 层办公翼（与厂房内部相通）
+    for(let x=170;x<=198;x++) for(let z=79;z<=85;z++){ clearAbove(x,z); set(x,3,z,B.ASPHALT); }
+    for(let x=170;x<=198;x+=4) set(x,4,79,B.YELLOW);
+    slab30(163,167,86,98,3,[{x0:163,x1:163,z0:91,z1:93,y1:6}]);
+    for(let z=91;z<=93;z++) for(let y=4;y<=6;y++){ set(167,y,z,B.AIR); set(168,y,z,B.AIR); }
+    // 弧楼与圆楼之间草坪上的长条形景观水池（石砌边 + 两排喷泉柱）
+    for(let x=72;x<=92;x++) for(let z=148;z<=154;z++){
+      const rim=(x===72||x===92||z===148||z===154);
+      set(x,3,z, rim ? B.STONE : B.WATER); if(!rim) set(x,2,z,B.STONE);
+      if(!rim && z===151 && x%4===0) set(x,4,z,B.WHITE);
+    }
+
+    // ── ⑥ 玻璃车棚（东侧，钢柱 + 玻璃顶，下面停车）──
+    for(let x=180;x<=200;x++) for(let z=150;z<=164;z++){
+      clearAbove(x,z); set(x,3,z,B.ASPHALT);
+      set(x,7,z, (x===180||x===200||z===150||z===164) ? B.STEEL : B.GLASS);
+      if((x===180||x===200) && (z-150)%7===0) for(let y=4;y<=6;y++) set(x,y,z,B.STEEL);
+    }
+    for(let x=182;x<=196;x+=3){ if(dr()<0.85) car(x,151,false); if(dr()<0.85) car(x,158,false); }
+
+    // ── ⑦ 停车场：东南大停车场 + 西环路内侧沿路车位 ──
+    for(let x=158;x<=200;x++) for(let z=170;z<=187;z++){ clearAbove(x,z); set(x,3,z,B.ASPHALT); }
+    for(let x=158;x<=200;x+=3){ for(let z=170;z<=174;z++) set(x,3,z,B.WHITE); for(let z=183;z<=187;z++) set(x,3,z,B.WHITE); }
+    for(let x=159;x<=197;x+=3){ if(dr()<0.7) car(x,170,false); if(dr()<0.7) car(x,183,false); }
+    for(let x=160;x<=200;x+=20) lampPost(x,178);
+    for(let x=37;x<=43;x++) for(let z=90;z<=182;z++){ clearAbove(x,z); set(x,3,z,B.ASPHALT); }
+    for(let z=90;z<=182;z+=3) for(let x=38;x<=43;x++) set(x,3,z,B.WHITE);
+    for(let z=91;z<=178;z+=3) if(dr()<0.6) car(38,z,true);
+    for(let z=100;z<=180;z+=26) lampPost(44,z);
+
+    // ── ⑧ 园区步道与绿化 ──
+    walk(100,102,85,86);                                  // 林荫步行道 → 弧楼北门
+    walk(148,150,85,99);                                  // 林荫步行道 → 办公楼 A 北门
+    walk(104,106,106,119); walk(104,115,118,120); walk(113,115,120,DZ-DR-2);   // 弧楼北翼内门 → 楼梯塔旁 → 圆楼北门
+    walk(66,DX-DR-2,139,141);                             // 弧楼西翼内门 → 圆楼西门
+    walk(148,150,123,152); walk(136,150,153,155);         // 办公楼 A 南门 → 雨棚
+    walk(184,186,143,149);                                // 办公楼 B 南门 → 车棚
+    for(let x=44;x<=46;x++) for(let z=121;z<=123;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);
+    // 草坪上的树：弧楼与圆楼之间、园区南侧、厂房周边（避开道路/建筑）
+    for(let i=0;i<70;i++){
+      const x=RX0+8+Math.floor(dr()*(RX1-RX0-16)), z=RZ0+16+Math.floor(dr()*(RZ1-RZ0-24));
+      if(Math.hypot(x-DX,z-DZ)<DR+10) continue;          // 圆楼与雨棚周围留空
+      tree(x,z);
+    }
+    // 西南角的三角形草坪：一圈矮绿篱
+    for(let x=46;x<=60;x++) if(get(x,3,RZ1-8)===B.GRASS && get(x,4,RZ1-8)===B.AIR) set(x,4,RZ1-8,B.LEAF);
+  }finally{ ZOFF = 0; }
+
+  /* ---- 6.95 Campus 3.0 与 Campus 2.0 之间的连接（世界坐标）----
+     一条东西向的园区大道沿旧地图北缘（z -72 – -66）贯通全宽；三处接入 Campus 3.0 南环路（带入口门架），
+     西接停车场、东接 Campus 2.0 ↔ 东翼道路；Campus 2.0 北门的步道过斑马线直达；西侧滞洪湖公园；北缘 E28 高架 */
+  {
+    const pr = mulberry32(3131);
+    const clearAbove=(x,z,h=14)=>{ for(let y=4;y<=h;y++) set(x,y,z,B.AIR); };
+    const road=(x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){ set(x,3,z,B.ASPHALT); clearAbove(x,z); } };
+    const {x0:CX0,x1:CX1,z1:CZ1} = CAMPUS3;
+    road(-100,CX1,-72,-66); for(let x=-100;x<=CX1;x++) if(x%4<2) set(x,3,-69,B.WHITE);   // 园区大道
+    for(const [lx0,lx1] of [[CX0,CX0+6],[133,137],[CX1-6,CX1]]){                           // 接入 Campus 3.0 南环路
+      road(lx0,lx1,CZ1+1,-73);
+      for(const gx of [lx0-1,lx1+1]) for(let y=4;y<=10;y++) set(gx,y,-74,B.GRAY);          // 入口门架
+      for(let x=lx0-1;x<=lx1+1;x++){ set(x,11,-74,B.BLUE); set(x,12,-74,B.WHITE); }
+    }
+    road(-95,-89,-65,-39);                                    // 西：接西侧大停车场（x -104 – -71, z -38 – 38）
+    road(55,61,-65,-4);  for(let z=-65;z<=-4;z++) if(z%4<2) set(58,3,z,B.WHITE);   // 东：接 Campus 2.0 ↔ 东翼道路
+    // Campus 2.0 北门步道 → 斑马线 → 大道北侧人行道
+    for(let x=-1;x<=1;x++){
+      for(let z=-65;z<=-26;z++) if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) set(x,3,z,B.PATH);
+      for(let z=-72;z<=-66;z++) if(z%2===0) set(x,3,z,B.WHITE);
+    }
+    for(let x=-100;x<=CX1;x++) for(let z=-75;z<=-73;z++) if(get(x,3,z)===B.GRASS){ set(x,3,z,B.PATH); clearAbove(x,z); }
+    for(let x=-96;x<=CX1-4;x+=12){ if(get(x,3,-63)===B.GRASS && get(x,4,-63)===B.AIR) placeTree(x,-63,pr); }   // 大道南侧行道树
+    // 西侧滞洪湖公园（卫星图西北角的水塘）：椭圆湖 + 环湖步道 + 树
+    {
+      const lx=-42, lz=-140, rx=36, rz=26;
+      for(let x=lx-rx-6;x<=lx+rx+6;x++) for(let z=lz-rz-6;z<=lz+rz+6;z++){
+        const e=Math.hypot((x-lx)/rx,(z-lz)/rz);
+        if(e<=1){ set(x,2,z,B.DIRT); set(x,3,z, pr()<0.04 ? B.LEAF : B.WATER); }
+        else if(e<=1.1) set(x,3,z, B.STONE);
+        else if(e>1.18 && e<=1.3) set(x,3,z,B.PATH);
+      }
+      for(let i=0;i<40;i++){
+        const a=pr()*Math.PI*2, k=1.42+pr()*0.5;
+        const x=Math.round(lx+Math.cos(a)*rx*k), z=Math.round(lz+Math.sin(a)*rz*k);
+        if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) placeTree(x,z,pr);
+      }
+      for(let x=-1;x<=1;x++) for(let z=-180;z<=-76;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);   // 湖东侧的南北步道
+    }
+    // 北缘 E28 高速公路（高架，桥墩之间可以从下面走过）
+    for(let x=WORLD.minX;x<=WORLD.maxX;x++){
+      for(let z=-214;z<=-205;z++){
+        set(x,9,z, (z===-214||z===-205) ? B.GRAY : B.ASPHALT);
+        if(z===-214||z===-205) set(x,10,z,B.GRAY);
+      }
+      if(x%4<2) set(x,9,-210,B.WHITE);
+      if((x-WORLD.minX)%16===0) for(const pz of [-212,-207]) for(let y=4;y<=8;y++) set(x,y,pz,B.GRAY);
+    }
   }
 
   /* ---- 8. 教育信息点（金色方块）---- */
@@ -2846,6 +3136,23 @@ function animateOnsenSteam(dt){
     }
   }
 }
+/* ---- 园区名牌与导航标识：园区上空的大字名牌、入口门架名牌、主要建筑名称 ---- */
+function buildDistrictLabels(){
+  const grp=new THREE.Group(); scene.add(grp);
+  const add=(text,x,y,z,w)=>{
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:galleryLabel(text) }));
+    sp.scale.set(w,w/4,1); sp.position.set(x,y,z); grp.add(sp);
+  };
+  add('ViTrox Campus 2.0', 0.5, 34, 0.5, 12);
+  const Z=z=>z+CAMPUS3.z0-72;                       // Campus 3.0 本地坐标 → 世界坐标
+  add('ViTrox Campus 3.0', 120, 40, Z(140), 14);
+  for(const gx of [33.5,135.5,209.5]) add('⬆ ViTrox Campus 3.0', gx, 14.5, -73.5, 6);   // 三处入口门架
+  add('R&D Building · 研发大楼', 66, 28, Z(112), 7);
+  add('The Drum · 圆楼', 114, 29, Z(142), 6);
+  add('Office A · 办公楼 A', 150, 32, Z(111), 6);
+  add('Office B · 办公楼 B', 186, 28, Z(128), 6);
+  add('Research Hall · 研究厂房', 184, 21, Z(96), 7);
+}
 function buildIactgLabels(){                          // I.A.C.T.G. 柱列的浮空文字牌
   const grp = new THREE.Group(); scene.add(grp);
   IACTG_PILLARS.forEach(p=>{
@@ -3409,6 +3716,49 @@ const DIPLOMA_KIOSKS = [
       zh:'故事还在继续。ViTrox 正在 Campus 3.0 旁边筹建 ViTrox Institute of Technology（VIT），规划共五座大楼。长远目标是：同时容纳 5,000 名学生，每年培养 2,000 名工程师。往北走，看看园区正在长出来的新大楼吧——也许有一天，你也会在那里上课！',
       en:'The story is still being written. ViTrox is building the ViTrox Institute of Technology (VIT) beside Campus 3.0 — five blocks are planned. The long-term goal: 5,000 students at a time, and 2,000 new engineers every year. Head north to see the new buildings rising on campus — maybe one day you will study there too!',
       ms:'Kisah ini masih ditulis. ViTrox sedang membina ViTrox Institute of Technology (VIT) di sebelah Campus 3.0 — lima blok dirancang. Matlamat jangka panjang: 5,000 pelajar pada satu masa, dan 2,000 jurutera baharu setiap tahun. Pergilah ke utara untuk melihat bangunan baharu yang sedang dibina di kampus — mungkin suatu hari nanti anda juga akan belajar di sana!' } },
+  // —— Campus 3.0 建筑信息亭（北侧新园区；坐标为世界坐标）：读完全部 6 个即完成「Campus 3.0 探索」任务 ——
+  { id:'c3gate', x:40, z:-74, floorY:4, icon:'🧭', iconBg:'#0074ba',
+    tag:{ zh:'Campus 3.0 入口', en:'Campus 3.0 Gateway', ms:'Pintu Masuk Campus 3.0' },
+    title:{ zh:'🧭 欢迎来到 ViTrox Campus 3.0', en:'🧭 Welcome to ViTrox Campus 3.0', ms:'🧭 Selamat Datang ke ViTrox Campus 3.0' },
+    text:{
+      zh:'穿过这道门架，就进入了 Campus 3.0——位于 Campus 2.0 北面、E28 高速公路南侧的新园区。游戏里的布局参照 CYC Architect 的规划鸟瞰图：西北是弧形研发大楼，中央是环形圆楼，东边是白色办公楼和研究厂房，靠近 Campus 2.0 一侧是落客环岛和停车场。沿着园区大道可以一路走回 Campus 2.0。逛一逛 6 个信息亭，完成「Campus 3.0 探索」任务！',
+      en:'Pass under this gateway and you are in Campus 3.0 — the new district north of Campus 2.0, just south of the E28 highway. In this game its layout follows CYC Architect\'s masterplan rendering: a curved R&D building in the north-west, a ring-shaped central building in the middle, white office blocks and a research hall to the east, and a drop-off roundabout and parking on the side facing Campus 2.0. The campus avenue leads straight back to Campus 2.0. Visit all 6 info kiosks to complete the "Campus 3.0 Explorer" quest!',
+      ms:'Lalu di bawah gerbang ini dan anda berada di Campus 3.0 — daerah baharu di utara Campus 2.0, betul-betul di selatan lebuh raya E28. Dalam permainan ini susun aturnya mengikut lukisan pelan induk CYC Architect: bangunan R&D melengkung di barat laut, bangunan tengah berbentuk cincin, blok pejabat putih dan dewan penyelidikan di timur, serta bulatan turun naik dan tempat letak kereta di sebelah Campus 2.0. Jalan kampus membawa anda terus kembali ke Campus 2.0. Lawati kesemua 6 kiosk maklumat untuk melengkapkan misi "Penjelajah Campus 3.0"!' } },
+  { id:'c3rd', x:67, z:-135, floorY:4, icon:'🔬', iconBg:'#2f6fe0',
+    tag:{ zh:'弧形研发大楼', en:'Curved R&D Building', ms:'Bangunan R&D Melengkung' },
+    title:{ zh:'🔬 弧形研发大楼：逐层退台的绿色立面', en:'🔬 The Curved R&D Building: Stepped Green Terraces', ms:'🔬 Bangunan R&D Melengkung: Teres Hijau Bertingkat' },
+    text:{
+      zh:'这栋 5 层研发大楼像一个回旋镖，把园区的西北角包起来，挡住来自高速公路一侧的噪音，也把内侧草坪围成安静的庭园。朝内的一面每往上一层就退后一些，形成一级级种满植物的露台，让每一层的办公室都能走到户外；水平的白色楼板线配上连续的玻璃带，让弯曲的立面看起来更修长。屋顶铺满太阳能板，南端收成尖角，正对着通往 Campus 2.0 的方向。',
+      en:'This five-storey R&D building curves like a boomerang around the north-west corner of the campus, screening it from the highway and wrapping the inner lawn into a quiet courtyard. On the inner side each floor steps back from the one below, creating planted terraces so every level of offices can step outside, while horizontal white floor bands and continuous glass make the curved facade look long and light. The roof is covered in solar panels, and the southern end narrows to a point aimed back towards Campus 2.0.',
+      ms:'Bangunan R&D lima tingkat ini melengkung seperti bumerang di sudut barat laut kampus, melindunginya daripada lebuh raya dan membentuk halaman rumput dalaman yang tenang. Di sebelah dalam setiap tingkat berundur daripada tingkat di bawahnya, mewujudkan teres bertanam supaya setiap aras pejabat boleh keluar ke ruang terbuka, manakala jalur lantai putih mendatar dan kaca berterusan menjadikan fasad melengkungnya kelihatan panjang dan ringan. Bumbungnya dipenuhi panel solar, dan hujung selatannya meruncing ke arah Campus 2.0.' } },
+  { id:'c3ring', x:138, z:-120, floorY:4, icon:'⭕', iconBg:'#b5651d',
+    tag:{ zh:'中央环形圆楼', en:'Central Ring Building', ms:'Bangunan Cincin Tengah' },
+    title:{ zh:'⭕ 中央圆楼：中间藏着一个露天庭院', en:'⭕ The Central Ring: A Courtyard at Its Heart', ms:'⭕ Cincin Tengah: Halaman di Tengahnya' },
+    text:{
+      zh:'园区正中的圆楼是一圈 5 层的环形建筑，中间是露天的圆形庭院：庭院一圈都是通高玻璃幕墙，阳光和绿意可以照进每一层；外圈则在玻璃外面加了一层木色竖向百叶，挡住热带的西晒。屋顶外圈种了绿篱，往里是步道和草坪环，内圈的玻璃栏杆可以俯瞰庭院。东南方向的扇形玻璃雨棚正对落客环岛——这是 Campus 3.0 的主入口。它呼应了 Campus 2.0 的「中央圆形庭院」，两代园区用同一个设计语言连在一起。',
+      en:'The building at the centre is a five-storey ring around an open-air circular courtyard. Floor-to-ceiling glass lines the courtyard so daylight and greenery reach every floor, while the outer face adds a layer of timber-coloured vertical louvres to block the tropical afternoon sun. The roof has a hedge around the edge, a walkway and a ring of lawn, and a glass balustrade looking down into the courtyard. The fan-shaped glass canopy to the south-east faces the drop-off roundabout — the main entrance of Campus 3.0. It echoes Campus 2.0\'s central circular courtyard, tying the two campuses together with the same design idea.',
+      ms:'Bangunan di tengah ialah cincin lima tingkat yang mengelilingi halaman bulat terbuka. Kaca dari lantai ke siling mengelilingi halaman supaya cahaya dan kehijauan sampai ke setiap tingkat, manakala muka luarnya menambah lapisan louvre menegak berwarna kayu untuk menghalang matahari petang tropika. Bumbungnya mempunyai pagar hidup di tepi, laluan pejalan kaki dan cincin rumput, serta balustrad kaca yang menghadap ke halaman. Kanopi kaca berbentuk kipas di tenggara menghadap bulatan turun naik — pintu masuk utama Campus 3.0. Ia mengulangi halaman bulat tengah Campus 2.0, menyatukan kedua-dua kampus dengan idea reka bentuk yang sama.' } },
+  { id:'c3offA', x:152, z:-147, floorY:4, icon:'🏢', iconBg:'#16a085',
+    tag:{ zh:'办公楼 A + 连廊', en:'Office A + Sky Bridge', ms:'Pejabat A + Jambatan Udara' },
+    title:{ zh:'🏢 白色办公楼与三楼连廊', en:'🏢 White Office Blocks and the Sky Bridge', ms:'🏢 Blok Pejabat Putih dan Jambatan Udara' },
+    text:{
+      zh:'办公楼 A（6 层）和办公楼 B（5 层）延续了 Campus 2.0 和 Campus 3.0 东翼的语言：白色体量、细长的竖向玻璃窗、铺满太阳能板的屋顶。两栋楼在三楼用一条玻璃连廊相接，同事们不用下楼就能在两栋楼之间往来；办公楼 B 的屋顶四周还加了一圈绿化。从 A 楼南门出来，沿步道就能走到中央圆楼的玻璃雨棚。',
+      en:'Office A (six storeys) and Office B (five storeys) continue the language of Campus 2.0 and the Campus 3.0 east wing: white volumes, slender vertical windows and roofs covered in solar panels. A glass sky bridge joins the two buildings on the third floor so colleagues can move between them without going downstairs, and Office B\'s roof has a planted green edge. From Office A\'s south door a walkway leads to the glass canopy of the central ring building.',
+      ms:'Pejabat A (enam tingkat) dan Pejabat B (lima tingkat) meneruskan bahasa reka bentuk Campus 2.0 dan sayap timur Campus 3.0: isipadu putih, tingkap menegak yang ramping dan bumbung penuh panel solar. Jambatan udara kaca menyambungkan kedua-dua bangunan di tingkat tiga supaya rakan sekerja boleh bergerak tanpa turun ke bawah, dan bumbung Pejabat B mempunyai tepi hijau bertanam. Dari pintu selatan Pejabat A, laluan pejalan kaki membawa ke kanopi kaca bangunan cincin tengah.' } },
+  { id:'c3hall', x:187, z:-164, floorY:4, icon:'🏭', iconBg:'#c0392b',
+    tag:{ zh:'研究厂房', en:'Research Hall', ms:'Dewan Penyelidikan' },
+    title:{ zh:'🏭 研究厂房：锯齿屋顶与装卸场', en:'🏭 The Research Hall: Sawtooth Roof and Loading Yard', ms:'🏭 Dewan Penyelidikan: Bumbung Gigi Gergaji dan Kawasan Muat Turun' },
+    text:{
+      zh:'这是一座高跨的研究与试产厂房：锯齿形屋顶的一面铺太阳能板，另一面是朝北的采光玻璃——北向光柔和、不刺眼，正适合需要精细观察的工作。北侧三扇卷帘门对着装卸场，货车可以直接进出；西侧加了一栋 3 层的办公翼，工程师在楼上办公、楼下就是实验设备。这种「研发办公 + 制造现场」紧挨在一起的安排，就是 ViTrox 的工作方式。',
+      en:'This is a high-bay research and pilot-production hall. One face of each sawtooth roof ridge carries solar panels and the other is north-facing glass — north light is soft and glare-free, ideal for detailed work. Three roller shutters on the north side open onto the loading yard so trucks can come and go, and a three-storey office wing on the west lets engineers work upstairs with the equipment right below. Keeping R&D offices and the production floor side by side is how ViTrox works.',
+      ms:'Ini ialah dewan penyelidikan dan pengeluaran rintis yang tinggi. Satu muka setiap rabung bumbung gigi gergaji membawa panel solar dan satu lagi ialah kaca menghadap utara — cahaya utara lembut dan tidak menyilaukan, sesuai untuk kerja terperinci. Tiga pintu gulung di sebelah utara membuka ke kawasan muat turun supaya lori boleh keluar masuk, dan sayap pejabat tiga tingkat di barat membolehkan jurutera bekerja di tingkat atas dengan peralatan betul-betul di bawah. Meletakkan pejabat R&D dan lantai pengeluaran bersebelahan ialah cara ViTrox bekerja.' } },
+  { id:'c3green', x:82, z:-127, floorY:4, icon:'🌿', iconBg:'#2f9e58',
+    tag:{ zh:'绿色园区', en:'Green Campus', ms:'Kampus Hijau' },
+    title:{ zh:'🌿 绿色园区：太阳能、草坪与水景', en:'🌿 A Green Campus: Solar, Lawns and Water', ms:'🌿 Kampus Hijau: Solar, Rumput dan Air' },
+    text:{
+      zh:'站在这里环顾四周：几乎每栋楼的屋顶都铺了太阳能板；研发大楼的退台、圆楼的屋顶和办公楼的屋顶边都种满植物；楼与楼之间留出大片草坪、林荫步道和这条景观水池；西边还有一座滞洪湖公园。绿化可以降低热带的地表温度，水景和树荫让户外更舒适，太阳能则减少用电——这些都是 Campus 3.0 规划里「绿色园区」的思路。',
+      en:'Look around from here: almost every roof carries solar panels; the R&D building\'s terraces, the ring building\'s roof and the office roof edges are all planted; generous lawns, tree-lined walkways and this reflecting pool sit between the buildings; and there is a lake park to the west. Planting cools tropical ground temperatures, water and shade make the outdoors more comfortable, and solar power cuts electricity use — all part of the "green campus" thinking behind the Campus 3.0 plan.',
+      ms:'Lihat sekeliling dari sini: hampir setiap bumbung membawa panel solar; teres bangunan R&D, bumbung bangunan cincin dan tepi bumbung pejabat semuanya bertanam; rumput luas, laluan berpohon dan kolam pantulan ini terletak di antara bangunan; dan ada taman tasik di barat. Tumbuhan menyejukkan suhu permukaan tropika, air dan teduhan menjadikan ruang luar lebih selesa, dan tenaga solar mengurangkan penggunaan elektrik — semuanya sebahagian daripada pemikiran "kampus hijau" di sebalik pelan Campus 3.0.' } },
 ];
 const CM_TERMINALS = [                       // 全部 10 台电脑都集中在电脑室 1（Ts Dr Lim SC 所在这一区），每台颜色不同、对应一个 IT 主题
   { id:'t1',  x:41, z:-13, floorY:16, chapterIdx:0, color:0x3d8bff, facing:1 },
@@ -3779,6 +4129,9 @@ function markEggFound(){
   setTimeout(()=>toast(t('eggFound')), 400);
 }
 const questList=document.getElementById('quest-list');
+const c3Visited = new Set();   // 已读的 Campus 3.0 信息亭（「Campus 3.0 探索」任务）
+try{ JSON.parse(localStorage.getItem('vitroxcraft_c3')||'[]').forEach(id=>c3Visited.add(id)); }catch(e){}
+function c3KioskIds(){ return DIPLOMA_KIOSKS.filter(k=>k.id.startsWith('c3')).map(k=>k.id); }
 function refreshQuests(){
   document.getElementById('chip-main').innerHTML =
     t('chipMain', { n:visited.size, total:INFO_POINTS.length });
@@ -3791,6 +4144,10 @@ function refreshQuests(){
     if(visited.has(i)) li.classList.add('done');
     questList.appendChild(li);
   });
+  const c3=c3KioskIds(), li=document.createElement('li');
+  li.textContent = t('questC3', { n:c3.filter(id=>c3Visited.has(id)).length, total:c3.length });
+  if(c3.every(id=>c3Visited.has(id))) li.classList.add('done');
+  questList.appendChild(li);
 }
 refreshQuests();
 
@@ -4722,6 +5079,19 @@ const NPCS = [
       zh:'嗨，我是 Cindy，负责 ViTrox College 的招生与市场推广。如果你对科技行业感兴趣，欢迎了解我们的 ViTrox Diploma Programme——课程紧密结合 ViTrox 真实的研发与生产环境，让学生一边上课一边接触业界的实际项目，毕业后能直接衔接就业或升学。这层楼摆的几台信息机就是各个文凭/学士课程的介绍，欢迎逐一去看看！',
       en:"Hi, I'm Cindy, and I handle student recruitment and marketing for ViTrox College. If you're interested in the tech industry, take a look at our ViTrox Diploma Programme — the curriculum is closely tied to ViTrox's real R&D and production environment, so students get hands-on exposure to actual industry projects while they study, with a clear path into employment or further studies after graduating. The kiosks scattered around this floor each introduce a different diploma or degree programme — feel free to check them all out!",
       ms:'Hai, saya Cindy, dan saya mengendalikan pengambilan pelajar dan pemasaran untuk ViTrox College. Jika anda berminat dengan industri teknologi, lihatlah Program Diploma ViTrox kami — kurikulumnya berkait rapat dengan persekitaran R&D dan pengeluaran sebenar ViTrox, jadi pelajar mendapat pendedahan langsung kepada projek industri sebenar semasa belajar, dengan laluan jelas ke arah pekerjaan atau pengajian lanjutan selepas bergraduat. Mesin maklumat yang tersebar di tingkat ini masing-masing memperkenalkan satu program diploma atau ijazah — jemput lihat semuanya!' } },
+  /* —— Campus 3.0（北侧新园区）的两位新角色 —— */
+  { name:'Hafiz', color:0x0074ba, tie:0xffd23f, expr:'happy', range:2, x:44.5, y:4, z:-73.5, baseYaw:Math.PI,
+    role:{ zh:'Campus 3.0 园区向导', en:'Campus 3.0 Site Guide', ms:'Pemandu Tapak Campus 3.0' },
+    dialog:{
+      zh:'嗨，我是 Hafiz，Campus 3.0 的园区向导！🧭 你身后是 Campus 2.0，往北穿过门架就是 Campus 3.0——一直到北边的 E28 高速公路都是新园区。🔬 西北是弧形研发大楼，⭕ 正中间是有露天庭院的环形圆楼，🏢 东边是两栋白色办公楼和研究厂房。每栋楼前都有信息亭，读完 6 个就能完成「Campus 3.0 探索」任务。迷路了就看左上角的小地图，或者按 N 打开大地图！',
+      en:"Hi, I'm Hafiz, the Campus 3.0 site guide! 🧭 Behind you is Campus 2.0; head north under the gateway and you're in Campus 3.0 — the new district runs all the way up to the E28 highway. 🔬 The curved R&D building is in the north-west, ⭕ the ring building with its open courtyard sits right in the middle, and 🏢 the two white office blocks and the research hall are to the east. Every building has an info kiosk in front — read all 6 to complete the Campus 3.0 Explorer quest. If you get lost, check the minimap in the top-left or press N for the big map!",
+      ms:'Hai, saya Hafiz, pemandu tapak Campus 3.0! 🧭 Di belakang anda ialah Campus 2.0; terus ke utara di bawah gerbang dan anda berada di Campus 3.0 — daerah baharu ini menjangkau sampai ke lebuh raya E28. 🔬 Bangunan R&D melengkung di barat laut, ⭕ bangunan cincin dengan halaman terbuka di tengah-tengah, dan 🏢 dua blok pejabat putih serta dewan penyelidikan di timur. Setiap bangunan ada kiosk maklumat di hadapannya — baca kesemua 6 untuk melengkapkan misi Penjelajah Campus 3.0. Jika sesat, lihat peta kecil di kiri atas atau tekan N untuk peta besar!' } },
+  { name:'Wei Ling', color:0xe8e8e6, expr:'smile', style:'f', range:2, x:118.5, y:4, z:-129.5, baseYaw:0,
+    role:{ zh:'研发工程师 · Campus 3.0', en:'R&D Engineer · Campus 3.0', ms:'Jurutera R&D · Campus 3.0' },
+    dialog:{
+      zh:'嗨，我是 Wei Ling，在 Campus 3.0 做研发。😊 我最喜欢这个圆楼的庭院：每一层都对着玻璃幕墙，抬头就能看见树和天空，想问题想累了就下来走一圈。从这里往西是弧形研发大楼，我们的实验室和办公室都在那里，往东就是研究厂房——设计一改，马上就能去现场试。研发和制造挨得这么近，就是 ViTrox 做事情的方式！',
+      en:"Hi, I'm Wei Ling, an R&D engineer at Campus 3.0. 😊 This courtyard in the ring building is my favourite spot: every floor looks onto it through the glass, so you can always see trees and sky, and when I'm stuck on a problem I come down for a walk. West of here is the curved R&D building where our labs and offices are, and east is the research hall — when a design changes we can try it on the floor right away. Keeping R&D and manufacturing this close together is how ViTrox gets things done!",
+      ms:'Hai, saya Wei Ling, jurutera R&D di Campus 3.0. 😊 Halaman dalam bangunan cincin ini tempat kegemaran saya: setiap tingkat menghadapnya melalui kaca, jadi anda sentiasa nampak pokok dan langit, dan apabila saya buntu dengan sesuatu masalah saya turun berjalan-jalan. Di barat ialah bangunan R&D melengkung tempat makmal dan pejabat kami, dan di timur ialah dewan penyelidikan — apabila reka bentuk berubah kami boleh mencubanya di lantai pengeluaran dengan segera. Mendekatkan R&D dan pembuatan beginilah cara ViTrox bekerja!' } },
   /* —— Computing School 核心人物兼讲师：常驻 VITROX 招牌大楼四楼电脑室 —— */
   { name:'Ts Dr Lim SC', color:0x2c3e50, tie:0x1b9aaa, expr:'smile', range:4, x:44, y:16, z:-8, baseYaw:0,
     role:{ zh:'Programme Leader · 软件工程', en:'Programme Leader, Computing School · Software Engineering', ms:'Programme Leader, Computing School · Kejuruteraan Perisian' },
@@ -5263,6 +5633,10 @@ const AD_MIDDLE_STOPS = (()=>{
   npcStop('Dr Janaka Low', 0, 3); // ViTrox Education 校长
   npcStop('Cindy', 0, 3);         // 市场专员 · Diploma Programme
   kioskStop('dk1', 0, 3);         // Diploma in Computer Science 课程展示牌
+  npcStop('Hafiz', 0, 3);         // Campus 3.0 园区向导（北侧新园区入口）
+  kioskStop('c3ring', 3, 0);      // Campus 3.0 中央环形圆楼
+  kioskStop('c3rd', 3, 0);        // Campus 3.0 弧形研发大楼
+  npcStop('Wei Ling', 0, 3);      // Campus 3.0 研发工程师（圆楼庭院）
   return stops;
 })();
 // 每次开始/循环播放都重新洗牌中间站点的顺序（开场白和结尾语固定在头尾），
@@ -5446,7 +5820,7 @@ document.getElementById('btn-reset').addEventListener('click',()=>{
   if(!confirm(t('confirmReset'))) return;
   edits.clear();
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  generate(); markAllDirty(); flushDirty(); buildCarMeshes(); rebuildVegetation();
+  generate(); markAllDirty(); flushDirty(); buildCarMeshes(); buildMinimapBg(); bigBg=null; rebuildVegetation();
   if(net.mode==='host') broadcast({t:'init', edits:[], names:[...netNames], hostId:net.myId,
     cmScores:[[net.myId,{score:cmScore,doneCount:cmDone.size}], ...remoteCM] });
   toast(t('resetDone'));
@@ -5488,6 +5862,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyI'){ svc.toggleInventory(); }
   if(e.code==='KeyM'){ muted=!muted; setAmbienceMuted(muted); updateMusicPlayback(); toast(muted ? t('sndOff') : t('sndOn')); }
   if(e.code==='KeyP'){ togglePhotoMode(); }
+  if(e.code==='KeyN'){ toggleBigMap(); }
   if(e.code==='Enter' && photoMode){ capturePending=true; }
   if(e.code.startsWith('Digit')){
     const n=+e.code.slice(5);
@@ -5569,7 +5944,8 @@ function applyLang(){
   put('ov-h1', t('h1')); put('ov-sub', t('sub')); put('ov-desc', t('desc'));
   put('ov-tagline', t('tagline')); put('ov-feat-title', t('featTitle'));
   put('ov-features', t('features').map(f=>`<li>${f}</li>`).join(''));
-  put('ov-howto', t('howTo')); put('ov-about-t', t('aboutT')); put('ov-settings', t('settingsT'));
+  put('ov-howto', t('howTo'));
+  put('nav-lbl', t('navLbl')); put('nav-c2', t('navC2')); put('nav-c3', t('navC3')); put('nav-all', t('navAll')); put('ov-about-t', t('aboutT')); put('ov-settings', t('settingsT'));
   let rows='';
   if(IS_TOUCH) for(let i=1;i<=5;i++) rows += `<tr><td>${t('tk'+i)}</td><td>${t('tv'+i)}</td></tr>`;   // 触屏设备只显示触屏操作
   else for(let i=1;i<=7;i++) rows += `<tr><td>${t('k'+i)}</td><td>${t('v'+i)}</td></tr>`;
@@ -5630,6 +6006,7 @@ buildCMBoard();
 buildDiplomaKiosks();
 buildIactgLabels();
 buildOnsenDecor();
+buildDistrictLabels();
 respawn();
 
 const posEl=document.getElementById('pos');
@@ -5653,10 +6030,34 @@ const MM_SX = mmCanvas.width  / (WORLD.maxX-WORLD.minX);
 const MM_SZ = mmCanvas.height / (WORLD.maxZ-WORLD.minZ);
 const mmX = x => (x-WORLD.minX)*MM_SX;
 const mmZ = z => (z-WORLD.minZ)*MM_SZ;
+/* 小地图底图：每个像素取该位置最高方块的颜色（道路/建筑/草地/水面一目了然），世界生成或重置后重画一次 */
+const mmBg=document.createElement('canvas');
+const MAP_COL={[B.GRASS]:[58,112,50],[B.LEAF]:[38,88,40],[B.BLOSSOM]:[200,140,170],[B.WATER]:[50,110,190],[B.ONSEN]:[120,190,180],
+  [B.ASPHALT]:[45,47,52],[B.PATH]:[170,150,110],[B.TILE]:[160,162,168],[B.SOLAR]:[60,72,120],[B.GLASS]:[150,190,215],
+  [B.WHITE]:[214,216,220],[B.YELLOW]:[230,190,40],[B.RED]:[190,50,40]};
+function topColor(x,z){                            // 地图用：该位置最高方块的颜色
+  let y=SY-1; while(y>0 && get(x,y,z)===B.AIR) y--;
+  return MAP_COL[get(x,y,z)] || [205,208,212];
+}
+function buildMinimapBg(){
+  const W=mmCanvas.width, H=mmCanvas.height;
+  mmBg.width=W; mmBg.height=H;
+  const g=mmBg.getContext('2d'), img=g.createImageData(W,H);
+  for(let py=0;py<H;py++) for(let px=0;px<W;px++){
+    const c=topColor(Math.floor(WORLD.minX+(px+0.5)/MM_SX), Math.floor(WORLD.minZ+(py+0.5)/MM_SZ));
+    const i=(py*W+px)*4; img.data[i]=c[0]; img.data[i+1]=c[1]; img.data[i+2]=c[2]; img.data[i+3]=200;
+  }
+  g.putImageData(img,0,0);
+  g.font='bold 9px sans-serif'; g.textAlign='center';
+  for(const [lbl,x,z] of [['Campus 2.0',0,42],['Campus 3.0 · East',112,30],['Campus 3.0',121,CAMPUS3.z0+(CAMPUS3.z1-CAMPUS3.z0)*0.5]]){
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillText(lbl,mmX(x)+1,mmZ(z)+1);
+    g.fillStyle='#fff'; g.fillText(lbl,mmX(x),mmZ(z));
+  }
+}
 function drawMinimap(){
   const W=mmCanvas.width, H=mmCanvas.height;
   mmCtx.clearRect(0,0,W,H);
-  mmCtx.fillStyle='rgba(15,22,34,.55)'; mmCtx.fillRect(0,0,W,H);
+  mmCtx.drawImage(mmBg,0,0);
   mmCtx.strokeStyle='rgba(255,255,255,.3)'; mmCtx.lineWidth=1;
   mmCtx.beginPath();                                        // 中央圆形庭院，作为方位参照
   mmCtx.ellipse(mmX(0),mmZ(0),25.5*MM_SX,25.5*MM_SZ,0,0,Math.PI*2);
@@ -5679,6 +6080,77 @@ function drawMinimap(){
   mmCtx.restore();
 }
 
+buildMinimapBg();                                // 世界已生成（初始化在本段之前执行）
+
+/* ---- 园区导航：开始菜单里的三个快捷出发点（同一张地图内传送，不是另一张地图）+ N 键大地图 ---- */
+const NAV_SPOTS = {
+  c2:  { x:0.5,  y:4,  z:50.5,  yaw:0, pitch:-0.05, fly:false },   // Campus 2.0 主入口
+  c3:  { x:33.5, y:4,  z:-69.5, yaw:0, pitch:-0.05, fly:false },   // Campus 3.0 西入口门架前（面朝北）
+  all: { x:52,   y:72, z:58,    yaw:0, pitch:-0.6,  fly:true  },   // 整个园区：在南侧高空飞行，俯瞰 2.0 与 3.0
+};
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{
+  const sp=NAV_SPOTS[b.dataset.spot];
+  player.pos.set(sp.x,sp.y,sp.z); player.vel.set(0,0,0);
+  player.yaw=sp.yaw; player.pitch=sp.pitch; player.fly=sp.fly;
+  document.getElementById('btn-start').click();
+}));
+const bigmapEl=document.getElementById('bigmap'), bigCanvas=document.getElementById('bigmap-canvas');
+const BIG_PX=2;                                                    // 大地图：每格 2 像素
+let bigBg=null;
+const MAP_PLACES=[                                                // 大地图上的建筑/地点名称（世界坐标）
+  ['Campus 2.0',0,-34,1], ['Campus 3.0',121,-206,1], ['Campus 3.0 · East',112,-27,1],
+  ['R&D Building',60,-150,0], ['Central Ring',114,-110,0], ['Office A',150,-176,0], ['Office B',186,-153,0],
+  ['Research Hall',184,-190,0], ['Lake Park',-42,-140,0], ['E28 Highway',0,-217,0], ['Car Park',-87,44,0],
+  ['ViTrox Education',177,-24,0], ['Japanese Garden',177,4,0], ['Onsen',177,62,0], ['Basketball',-45,46,0],
+];
+function buildBigBg(){
+  const W=(WORLD.maxX-WORLD.minX+1)*BIG_PX, H=(WORLD.maxZ-WORLD.minZ+1)*BIG_PX;
+  bigBg=document.createElement('canvas'); bigBg.width=W; bigBg.height=H;
+  const sx=W/mmCanvas.width;
+  const g=bigBg.getContext('2d'); g.imageSmoothingEnabled=false;
+  const tmp=document.createElement('canvas'); tmp.width=W/BIG_PX; tmp.height=H/BIG_PX;
+  const tg=tmp.getContext('2d'), img=tg.createImageData(tmp.width,tmp.height);
+  for(let z=0;z<tmp.height;z++) for(let x=0;x<tmp.width;x++){
+    const c=topColor(WORLD.minX+x, WORLD.minZ+z), i=(z*tmp.width+x)*4;
+    img.data[i]=c[0]; img.data[i+1]=c[1]; img.data[i+2]=c[2]; img.data[i+3]=255;
+  }
+  tg.putImageData(img,0,0); g.drawImage(tmp,0,0,W,H);
+}
+function drawBigMap(){
+  if(!bigBg) buildBigBg();
+  const W=bigBg.width, H=bigBg.height;
+  if(bigCanvas.width!==W){ bigCanvas.width=W; bigCanvas.height=H; }
+  const g=bigCanvas.getContext('2d');
+  g.drawImage(bigBg,0,0);
+  const X=x=>(x-WORLD.minX)*BIG_PX, Z=z=>(z-WORLD.minZ)*BIG_PX;
+  g.textAlign='center';
+  for(const [lbl,x,z,big] of MAP_PLACES){
+    g.font = big ? 'bold 20px sans-serif' : 'bold 12px sans-serif';
+    g.lineWidth=3; g.strokeStyle='rgba(0,0,0,.75)'; g.strokeText(lbl,X(x),Z(z)); g.fillStyle=big?'#ffe28a':'#fff'; g.fillText(lbl,X(x),Z(z));
+  }
+  INFO_POINTS.forEach((p,i)=>{ g.fillStyle=visited.has(i)?'#8f8':'#ffd75e'; g.beginPath(); g.arc(X(p.x),Z(p.z),4,0,Math.PI*2); g.fill(); });
+  DIPLOMA_KIOSKS.forEach(k=>{ if(!k.id.startsWith('c3')) return; g.fillStyle=c3Visited.has(k.id)?'#8f8':'#ff9f43'; g.fillRect(X(k.x)-3,Z(k.z)-3,6,6); });
+  npcObjs.forEach(o=>{ g.fillStyle='#78beff'; g.beginPath(); g.arc(X(o.group.position.x),Z(o.group.position.z),2.5,0,Math.PI*2); g.fill(); });
+  g.save(); g.translate(X(player.pos.x),Z(player.pos.z)); g.rotate(Math.atan2(-Math.cos(player.yaw),-Math.sin(player.yaw)));
+  g.fillStyle='#fff'; g.strokeStyle='#000'; g.lineWidth=2;
+  g.beginPath(); g.moveTo(10,0); g.lineTo(-7,6); g.lineTo(-7,-6); g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+function toggleBigMap(v){
+  const show = v===undefined ? bigmapEl.classList.contains('hidden') : v;
+  bigmapEl.classList.toggle('hidden', !show);
+  if(show){ document.getElementById('bigmap-hint').textContent=t('bigmapHint'); drawBigMap(); }
+}
+/* ---- 远处分块隐藏：超出雾的最远距离（再加大半个分块）的分块直接不画，世界扩大后减少绘制调用---- */
+let cullT=0;
+function cullChunks(){
+  if((cullT=(cullT+1)%10)!==0) return;                 // 每 10 帧检查一次
+  const cx=camera.position.x, cz=camera.position.z, R=scene.fog.far+CHUNK*0.75, R2=R*R;            // 与雾的最远距离同步
+  for(const [k,c] of chunks){
+    if(c._cx===undefined){ const [ci,cj]=k.split(',').map(Number); c._cx=WORLD.minX+ci*CHUNK+CHUNK/2; c._cz=WORLD.minZ+cj*CHUNK+CHUNK/2; }
+    const v=(c._cx-cx)**2+(c._cz-cz)**2 < R2;
+    if(c.opaque) c.opaque.visible=v; if(c.trans) c.trans.visible=v;
+  }
+}
 /* ---- 指南针：顶部水平刻度条，随视角左右滚动，中央固定指针=当前朝向 ---- */
 const compassCanvas=document.getElementById('compass');
 const compassCtx=compassCanvas.getContext('2d');
@@ -5808,9 +6280,14 @@ function animate(){
   updateDayNight(elapsed); skyDome.position.copy(camera.position);
   animateOnsenSteam(dt);
   uTime.value = elapsed;
+  { const h=Math.max(0,camera.position.y-20);         // 飞得越高雾越远：俯瞰时能看清整个园区
+    scene.fog.near=70+h*2.5; scene.fog.far=190+h*4.5;
+    if(camera.far<400+h*5){ camera.far=400+h*5; camera.updateProjectionMatrix(); } }
+  cullChunks();
   env.update(dt, elapsed, nightFactor, camera);
   hand.update(dt, Math.hypot(player.vel.x, player.vel.z), playing() && !modalOpen && !photoMode && !adMode);
   drawMinimap();
+  if(!bigmapEl.classList.contains('hidden')) drawBigMap();
   drawCompass();
   const chipMp=document.getElementById('chip-mp');
   chipMp.textContent = net.mode==='solo' ? '' : t('online', { c:remotes.size+1, code:net.code });
@@ -5899,6 +6376,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
                   ()=>clearInterval(mineTimer));
   bind('tb-place',()=>doPlace());
   bind('tb-photo',()=>togglePhotoMode());
+  bind('tb-map',()=>toggleBigMap());
   bind('tb-quest',()=>svc.toggleJournal());
   bind('tb-act',  ()=>{
     if(modalOpen){ closeActiveModal(); }

@@ -247,6 +247,56 @@ press `E` near anything interactive.
 - **Touch controls**: fully playable on mobile/tablet with an on-screen joystick
   and action buttons.
 
+## Campus 3.0 district (north expansion)
+
+The world is one continuous map that now covers both campuses. Following the
+satellite view, **Campus 2.0 stays exactly where it was** (south) and **Campus 3.0 is
+built on the vacant plot to its north**, up to the E28 highway. The world grew
+northwards only: `WORLD.minZ` went from −64 to −216 (−z is north). Every existing
+building, NPC, info block and saved edit keeps its coordinates.
+
+| Area | x | z |
+|---|---|---|
+| Campus 2.0 + east wing (unchanged) | −108 – 215 | −64 – 64 |
+| Campus avenue, sidewalk and gateways | −100 – 212 | −76 – −66 |
+| Campus 3.0 district (ring road included) | 30 – 212 | −200 – −76 |
+| Lake park | about −80 – −5 | −170 – −110 |
+| E28 highway (elevated) | full width | −214 – −205 |
+
+What's in Campus 3.0, laid out after CYC Architect's masterplan rendering:
+
+- **Curved R&D building**: a five-storey boomerang wrapping the north-west corner,
+  with planted terraces stepping back floor by floor on the inner side, white floor
+  bands, continuous glazing and a solar roof.
+- **Central ring building**: a five-storey ring around an open-air courtyard (glass
+  curtain wall, pool, trees), timber-coloured louvres outside, a green roof, and a
+  fan-shaped glass canopy facing the drop-off roundabout.
+- **Office A and Office B**, joined by a third-floor glass sky bridge.
+- **Research hall**: sawtooth solar and north-light roof, a loading yard with
+  roller shutters, and a three-storey office wing.
+- A glass carport, parking, a concrete stair tower, a reflecting pool, a
+  tree-lined promenade, street lights, and a ring road.
+
+**Getting there:** a campus avenue runs along the old north edge of the map. It
+meets the Campus 2.0 north-gate path (with a zebra crossing), the west car park and
+the Campus 2.0 ↔ east-wing road, and three gateways lead into Campus 3.0. You can
+also use the start menu's **Start at** buttons: Campus 2.0, Campus 3.0, or a
+bird's-eye view of the whole campus. These are shortcuts inside the same world, not
+separate maps.
+
+**Navigation:** the minimap is now a real top-down map of both campuses. Press `N`
+(🗺 on touch screens) for a full campus map with place names, info points, kiosks,
+NPCs and your position. Floating name boards mark each campus and its main
+buildings.
+
+**Activities:** six info kiosks (zh/en/ms) explain the district and its buildings,
+and reading all six completes the new **Campus 3.0 Explorer** quest. Two new NPCs
+live here: Hafiz, the site guide at the west gateway, and Wei Ling, an R&D engineer
+in the ring courtyard. Ad Mode's guided tour now includes Campus 3.0 stops.
+
+**Rendering:** tree leaves sway in the wind, faces are shaded more strongly on the
+sun side, fog and draw distance open up as you fly higher, and chunks beyond the fog
+are skipped to keep draw calls down.
 ## Phase 1 upgrade (quests · Computing Academy · inventory)
 
 - **Quests** (`J`/`Q`): main, side, daily, exploration, NPC and learning quests defined in `src/config/QuestConfig.js`; XP, coins, levels and achievements share one profile.
