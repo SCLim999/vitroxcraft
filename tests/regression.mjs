@@ -58,7 +58,7 @@ await ev(() => window.__test.closeInfo());
 
 // --- block edit + save
 await ev(() => window.__test.place(5, 6, 5, 4));
-await page.waitForTimeout(600);
+await page.waitForFunction(() => (localStorage.getItem('vitroxcraft_edits_v1') || '').includes('5,6,5'), null, { timeout: 4000 }).catch(() => {});
 check('block edits persisted to localStorage', await ev(() => (localStorage.getItem('vitroxcraft_edits_v1') || '').includes('5,6,5')));
 
 // --- day/night, minimap, compass hooks
