@@ -1,0 +1,122 @@
+/* ========================================================================
+   VitroxCraft UI design system
+   Palette: ViTrox blue · white / light grey · natural green · cyan highlights · gold rewards
+   Everything below is built from these tokens; change a token and the whole UI follows.
+   ======================================================================== */
+:root {
+  --vx-blue: #0074ba;  --vx-blue-d: #005a93;  --vx-blue-l: #3b9ad9;
+  --vx-navy: #0b2a4a;  --vx-ink: #10263d;
+  --vx-white: #ffffff; --vx-g50: #f4f7fb; --vx-g100: #e7eef6; --vx-g300: #c4d2e2; --vx-g500: #7a8da3;
+  --vx-green: #3fae5a; --vx-green-d: #2c8a43;
+  --vx-cyan: #22d3ee;
+  --vx-gold: #ffc83d;  --vx-gold-d: #c98a00;
+  --vx-red: #e5484d;
+  --vx-r: 12px; --vx-r-s: 8px;
+  --vx-shadow: 0 8px 24px rgba(8, 30, 60, .30);
+  --vx-glass: rgba(255, 255, 255, .92);
+  --vx-font: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.vx-card {
+  position: fixed; z-index: 5; background: var(--vx-glass); color: var(--vx-ink);
+  border-radius: var(--vx-r); box-shadow: var(--vx-shadow); font-family: var(--vx-font);
+  border: 1px solid rgba(255, 255, 255, .7); backdrop-filter: blur(6px);
+}
+.vx-card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: linear-gradient(var(--vx-cyan), var(--vx-blue)); }
+
+/* ---- player profile card ---- */
+#vx-profile { top: 10px; left: 10px; width: 236px; display: flex; gap: 10px; padding: 8px 12px 8px 14px; align-items: center; }
+#vx-profile .vx-face { width: 48px; height: 48px; border-radius: 10px; border: 2px solid var(--vx-blue); image-rendering: pixelated; background: var(--vx-g100); flex: none; }
+.vx-pbody { flex: 1; min-width: 0; }
+.vx-pname { font-weight: 700; font-size: 14px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vx-plevel { font-size: 11px; color: var(--vx-g500); margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vx-lv { background: var(--vx-blue); color: #fff; font-weight: 700; padding: 0 6px; border-radius: 6px; margin-right: 5px; }
+.vx-bar { position: relative; height: 12px; border-radius: 7px; background: var(--vx-g100); overflow: hidden; border: 1px solid var(--vx-g300); }
+.vx-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--vx-cyan), var(--vx-blue)); transition: width .5s ease; }
+.vx-bar b { position: absolute; inset: 0; text-align: center; font-size: 9px; line-height: 11px; color: var(--vx-navy); text-shadow: 0 0 3px #fff; }
+.vx-pcoins { font-size: 12px; font-weight: 700; color: var(--vx-gold-d); margin-top: 3px; }
+.vx-xpfloat { position: absolute; left: 70px; top: 100%; margin-top: 4px; font-weight: 800; font-size: 13px; color: var(--vx-gold-d); text-shadow: 0 1px 0 #fff, 0 0 6px rgba(255, 255, 255, .9); opacity: 0; pointer-events: none; white-space: nowrap; }
+.vx-xpfloat.go { animation: vxFloat 2.2s ease-out; }
+@keyframes vxFloat { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+
+/* ---- quest tracker ---- */
+#vx-tracker { top: 10px; right: 10px; width: 262px; padding: 9px 12px 8px 16px; cursor: pointer; font-size: 12.5px; }
+#vx-tracker:hover { background: #fff; }
+.vx-th { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--vx-blue); }
+.vx-tt { font-weight: 700; font-size: 14px; margin: 1px 0 5px; line-height: 1.25; }
+.vx-to { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
+.vx-to em { font-style: normal; flex: 1; }
+.vx-to b { color: var(--vx-blue); font-variant-numeric: tabular-nums; }
+.vx-to.done { color: var(--vx-green-d); } .vx-to.done b { color: var(--vx-green-d); }
+.vx-dim { color: var(--vx-g500); } .vx-tl { margin-top: 5px; font-size: 10.5px; }
+
+/* ---- notifications ---- */
+#vx-notify { position: fixed; top: 168px; right: 10px; width: 290px; z-index: 9; display: flex; flex-direction: column; gap: 8px; pointer-events: none; font-family: var(--vx-font); }
+.vx-note { display: flex; gap: 10px; align-items: center; background: var(--vx-glass); color: var(--vx-ink); border-radius: var(--vx-r); padding: 9px 12px; box-shadow: var(--vx-shadow); border-left: 5px solid var(--vx-blue); transform: translateX(120%); transition: transform .35s cubic-bezier(.2, .9, .3, 1.1); }
+.vx-note.in { transform: none; }
+.vx-note b { display: block; font-size: 13px; line-height: 1.2; } .vx-note small { font-size: 12px; color: #4b6279; }
+.vx-ni { font-size: 24px; }
+.vx-note.vx-quest { border-color: var(--vx-cyan); }
+.vx-note.vx-done, .vx-note.vx-ach { border-color: var(--vx-gold); background: linear-gradient(135deg, #fffbea, #fff); }
+.vx-note.vx-done small, .vx-note.vx-ach small { color: var(--vx-gold-d); font-weight: 700; }
+#vx-banner { position: fixed; left: 50%; top: 26%; transform: translateX(-50%); z-index: 10; pointer-events: none; opacity: 0; font-family: var(--vx-font); text-align: center; }
+#vx-banner.go { animation: vxBanner 3.6s ease-out; }
+.vx-bn { background: linear-gradient(135deg, var(--vx-navy), var(--vx-blue)); color: #fff; padding: 14px 40px; border-radius: 16px; border: 3px solid var(--vx-gold); box-shadow: 0 0 0 4px rgba(255, 200, 61, .35), var(--vx-shadow); }
+.vx-bn small { display: block; letter-spacing: .25em; text-transform: uppercase; color: var(--vx-gold); font-weight: 800; }
+.vx-bn b { display: block; font-size: 34px; line-height: 1.15; } .vx-bn span { font-size: 13px; opacity: .9; }
+@keyframes vxBanner { 0% { opacity: 0; transform: translate(-50%, 18px) scale(.9); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 16% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px); } }
+
+/* ---- overlays (journal, academy) ---- */
+.vx-overlay { position: fixed; inset: 0; z-index: 22; background: rgba(8, 24, 44, .62); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; font-family: var(--vx-font); }
+.vx-overlay.hidden { display: none; }
+.vx-sheet { width: min(860px, 94vw); max-height: 90vh; display: flex; flex-direction: column; background: var(--vx-g50); color: var(--vx-ink); border-radius: 16px; box-shadow: var(--vx-shadow); overflow: hidden; border: 2px solid #fff; }
+.vx-sheet > header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: linear-gradient(135deg, var(--vx-navy), var(--vx-blue)); color: #fff; }
+.vx-sheet > header h2 { font-size: 19px; flex: 1; margin: 0; }
+.vx-hint { background: rgba(255, 255, 255, .18); border-radius: 12px; padding: 1px 10px; font-weight: 700; font-size: 13px; }
+.vx-x { background: rgba(255, 255, 255, .16); color: #fff; border: 0; border-radius: 8px; width: 32px; height: 32px; font-size: 16px; cursor: pointer; }
+.vx-x:hover { background: rgba(255, 255, 255, .3); }
+.vx-sheet nav { display: flex; gap: 4px; padding: 8px 12px 0; background: var(--vx-g100); overflow-x: auto; }
+.vx-tab { border: 0; background: transparent; padding: 8px 14px; border-radius: 10px 10px 0 0; font-weight: 600; color: #4b6279; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.vx-tab.on { background: var(--vx-g50); color: var(--vx-blue); box-shadow: 0 -2px 0 var(--vx-cyan) inset; }
+.vx-sheet section { padding: 14px 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.vx-empty { text-align: center; color: var(--vx-g500); padding: 28px 10px; }
+
+.vx-q { background: #fff; border-radius: var(--vx-r); padding: 12px 14px; border-left: 5px solid var(--cat, var(--vx-blue)); box-shadow: 0 2px 8px rgba(11, 42, 74, .08); }
+.vx-q.completed { opacity: .82; } .vx-q.expired { opacity: .5; }
+.vx-qh { display: flex; justify-content: space-between; align-items: center; }
+.vx-badge { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--cat, var(--vx-blue)); text-transform: uppercase; }
+.vx-diff { color: var(--vx-gold-d); letter-spacing: 2px; }
+.vx-q h3 { margin: 3px 0 2px; font-size: 16px; } .vx-desc { margin: 0 0 8px; color: #4b6279; font-size: 13.5px; line-height: 1.5; }
+.vx-q ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.vx-q li { display: grid; grid-template-columns: 18px 1fr 90px 40px; gap: 8px; align-items: center; font-size: 13px; }
+.vx-q li.done { color: var(--vx-green-d); }
+.vx-q li b { text-align: right; font-variant-numeric: tabular-nums; }
+.vx-mini { height: 7px; border-radius: 4px; background: var(--vx-g100); overflow: hidden; } .vx-mini i { display: block; height: 100%; background: linear-gradient(90deg, var(--vx-cyan), var(--vx-green)); }
+.vx-qf { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.vx-gold { color: var(--vx-gold-d); margin-left: 6px; }
+.vx-acts { display: flex; gap: 6px; color: var(--vx-green-d); font-weight: 600; }
+.vx-btn { font-family: inherit; font-weight: 700; font-size: 13px; padding: 6px 14px; border-radius: 8px; border: 2px solid var(--vx-blue); background: #fff; color: var(--vx-blue); cursor: pointer; }
+.vx-btn:hover { background: var(--vx-g100); }
+.vx-btn.primary { background: var(--vx-blue); color: #fff; } .vx-btn.primary:hover { background: var(--vx-blue-d); }
+.vx-btn.on { background: var(--vx-cyan); border-color: var(--vx-cyan); color: var(--vx-navy); }
+.vx-btn.ghost { border-color: var(--vx-g300); color: var(--vx-g500); }
+
+.vx-achgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.vx-ach { background: #fff; border-radius: var(--vx-r); padding: 10px 12px; display: grid; gap: 2px; opacity: .55; border: 2px solid transparent; }
+.vx-ach.on { opacity: 1; border-color: var(--vx-gold); background: linear-gradient(135deg, #fffbea, #fff); }
+.vx-ai { font-size: 28px; } .vx-ach small { color: #4b6279; }
+
+/* ---- HUD placement for the new cards ---- */
+#pos { top: auto !important; bottom: 12px; left: 10px; font-size: 11px; opacity: .8; }
+#minimap { top: 92px !important; }
+body.photo-mode #vx-profile, body.photo-mode #vx-tracker, body.photo-mode #vx-notify, body.photo-mode #vx-banner,
+body.ad-mode #vx-profile, body.ad-mode #vx-tracker, body.ad-mode #vx-notify, body.ad-mode #vx-banner { display: none !important; }
+
+@media (max-width: 700px) {
+  #vx-profile { width: 172px; padding: 5px 8px 5px 12px; gap: 7px; } #vx-profile .vx-face { width: 36px; height: 36px; }
+  .vx-title, .vx-pcoins { display: none; } .vx-pname { font-size: 12px; }
+  #minimap { top: 66px !important; }
+  #vx-tracker { top: 58px; right: 8px; width: 190px; font-size: 11px; padding: 6px 8px 6px 12px; } .vx-tt { font-size: 12px; } .vx-tl { display: none; }
+  #vx-notify { top: 150px; right: 6px; width: 230px; }
+  .vx-q li { grid-template-columns: 16px 1fr 50px 36px; }
+}

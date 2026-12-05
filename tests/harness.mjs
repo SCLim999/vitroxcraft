@@ -23,7 +23,7 @@ export function serve(port = 0) {
   return new Promise(r => srv.listen(port, '127.0.0.1', () => r({ srv, url: `http://127.0.0.1:${srv.address().port}` })));
 }
 
-export async function launch({ width = 1280, height = 760, touch = false, search = '' } = {}) {
+export async function launch({ width = 1280, height = 760, touch = false, search = '', storage = null } = {}) {
   const { chromium } = require('playwright');
   const threePath = path.join(path.dirname(require.resolve('three')), 'three.module.js');
   const { srv, url } = await serve();
@@ -33,6 +33,7 @@ export async function launch({ width = 1280, height = 760, touch = false, search
   });
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
+  if (storage) await page.addInitScript(obj => { for (const [k, v] of Object.entries(obj)) localStorage.setItem(k, v); }, storage);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errors.push(m.text()); });

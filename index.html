@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ViTrox Campus 2.0 — 方块教育世界 (VitroxCraft)</title>
+<link rel="stylesheet" href="src/ui/ui.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230074ba'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23fff'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -391,6 +392,7 @@
     #menu-panel h1 { font-size:20px; }
     .menu-tagline { font-size:14px; }
   }
+  #quests { display:none !important; }   /* 旧任务清单已由任务日志（J）取代 */
 </style>
 </head>
 <body>
@@ -423,6 +425,7 @@
     <button class="tbtn" id="tb-place">🧱</button>
     <button class="tbtn" id="tb-act">💬</button>
     <button class="tbtn" id="tb-photo">📷</button>
+    <button class="tbtn" id="tb-quest">📜</button>
   </div>
   <button id="tb-menu">☰</button>
 </div>
@@ -527,6 +530,7 @@
       <button class="btn" id="btn-anim" style="display:none"></button>
       <button class="btn" id="btn-play-basket" style="display:none"></button>
       <button class="btn" id="btn-play-defect" style="display:none"></button>
+      <button class="btn" id="btn-quest" style="display:none"></button>
     </div>
   </div>
 </div>
@@ -600,6 +604,7 @@
 </script>
 
 <script type="module">
+import { createServices } from './src/core/Services.js';
 import * as THREE from 'three';
 
 /* ================================================================
@@ -936,6 +941,7 @@ ms: {
   blocks:{1:'Rumput',2:'Tanah',3:'Batu',4:'Konkrit Putih',5:'Kaca',6:'Papan',7:'Balak',8:'Daun',9:'Air',10:'Jubin',11:'Biru ViTrox',12:'Blok Maklumat',13:'Laluan',14:'Konkrit Kelabu',15:'Panel Solar',16:'Keluli',17:'Asfalt',18:'Gelanggang Hijau',19:'Gelanggang Merah',20:'Merah',21:'Hitam',22:'Kuning'},
 },
 };
+let svc = null;          // quest / progression / achievement services (src/core/Services.js), created below
 let lang = (()=>{
   try{ const s=localStorage.getItem('vitroxcraft_lang'); if(s && STR[s]) return s; }catch(e){}
   const n=(navigator.language||'en').toLowerCase();
@@ -3752,6 +3758,25 @@ function refreshQuests(){
 refreshQuests();
 
 /* ================================================================
+   进度系统（src/ 下的 ES 模块）：经验 / 金币 / 等级 / 任务 / 成就
+   引擎只负责「报告玩家做了什么」：svc.report(类型, 唯一标识, 附加信息)，奖励与任务进度都在模块里处理
+================================================================ */
+svc = createServices({
+  getLang: ()=>lang,
+  getName: ()=> (document.getElementById('player-name')||{}).value || '',
+  onPanelOpen(){ modalOpen=true; if(document.pointerLockElement) document.exitPointerLock(); },
+  onPanelClose(){ modalOpen=false; resumeAfterModal(); },
+  onLocation: zone => { if(zone) noteLocation(zone); },
+});
+let lastLocNote = 0;
+function noteLocation(zone){                       // 「📍 进入……」提示，8 秒内不重复提示同一区域
+  const now = performance.now();
+  if(zone._noted && now - zone._noted < 8000) return;
+  zone._noted = now; lastLocNote = now;
+  svc.profile.notify({ icon:'📍', kind:'info', title:zone.name[lang], text:'', ms:2600 });
+}
+
+/* ================================================================
    文字转语音（Web Speech API，浏览器原生朗读，无需联网/密钥）
 ================================================================ */
 const TTS_LANG = { zh:'zh-CN', en:'en-US', ms:'ms-MY' };
@@ -3915,6 +3940,7 @@ function openInfo(i){
   if(ttsAuto) speakText(currentSpeech, currentGender);
   const isNew = !visited.has(i);
   visited.add(i); saveVisited(); refreshQuests();
+  svc.report('info:read', i, { label:p.title.en });
   blip(660,0.12);
   if(isNew && visited.size===INFO_POINTS.length){
     setTimeout(()=>toast(t('congrats',{n:INFO_POINTS.length})),400);
@@ -3942,6 +3968,7 @@ function closeInfo(){
 document.getElementById('btn-close').addEventListener('click',closeInfo);
 function openDiplomaKiosk(i){
   const p=DIPLOMA_KIOSKS[i];
+  svc.report('kiosk:read', p.id, { tags: p.id.startsWith('dk') ? ['diploma'] : [], label:p.tag.en });
   document.getElementById('modal-title').textContent = p.title[lang];
   document.getElementById('modal-en').textContent = (lang==='en') ? p.title.ms : p.title.en;
   document.getElementById('modal-text').textContent = p.text[lang];
@@ -3955,6 +3982,7 @@ function openDiplomaKiosk(i){
 }
 function openIactgPillar(i){
   const p=IACTG_PILLARS[i];
+  svc.report('pillar:read', p.label, { label:p.label });
   document.getElementById('modal-title').textContent = p.title[lang];
   document.getElementById('modal-en').textContent = (lang==='en') ? p.title.ms : p.title.en;
   document.getElementById('modal-text').textContent = p.text[lang];
@@ -4722,6 +4750,8 @@ function openNpc(i){
   if(n.name==='Game Master') markGmMet();
   else if(!gmMet){ toast(t('gmLockedMsg')); blip(220,0.1); return; }
   if(n.name==='???') markEggFound();
+  svc.report('npc:talk', n.name, { label:n.name });
+  if(n.name==='???') svc.report('secret:found', 'egg', {});
   document.getElementById('modal-title').textContent = '💬 ' + n.name;
   document.getElementById('modal-en').textContent = n.role[lang];
   document.getElementById('modal-text').textContent = n.dialog[lang];
@@ -4735,8 +4765,25 @@ function openNpc(i){
   btnPlayBasketEl.textContent = t('basketPlayBtn');
   btnPlayDefectEl.style.display = (n.name==='Priya') ? 'inline-block' : 'none';
   btnPlayDefectEl.textContent = t('defectPlayBtn');
+  showQuestOffer(n.name);
   blip(520,0.1);
 }
+/* NPC 任务：角色手里有你能接的任务时，对话框里出现「接受」按钮 */
+const btnQuestEl = document.getElementById('btn-quest');
+function showQuestOffer(npcName){
+  const v = svc.offerFor(npcName);
+  if(!v){ btnQuestEl.style.display='none'; btnQuestEl._qid=null; return; }
+  btnQuestEl._qid = v.id;
+  btnQuestEl.textContent = '📜 ' + v.def.title[lang] + ' — ' + (lang==='zh'?'接受':lang==='ms'?'Terima':'Accept');
+  btnQuestEl.style.display = 'inline-block';
+  if(document.pointerLockElement) document.exitPointerLock();   // 释放鼠标，才能点「接受」（关闭对话后会自动重新锁定）
+}
+btnQuestEl.addEventListener('click', ()=>{
+  if(!btnQuestEl._qid) return;
+  svc.quests.accept(btnQuestEl._qid);
+  btnQuestEl.style.display='none'; btnQuestEl._qid=null;
+  blip(660,0.12);
+});
 
 /* ---- 罚球投篮小游戏（找 Aina 触发）---- */
 const basketModalEl = document.getElementById('basket-modal');
@@ -4822,6 +4869,7 @@ function basketShoot(){
     bgFinished = true;
     const key = bgScore===BG_ROUNDS ? 'basketResultPerfect' : bgScore>=3 ? 'basketResultGreat' : bgScore>=1 ? 'basketResultOk' : 'basketResultBad';
     setTimeout(()=>{ feedbackEl.textContent = t(key,{score:bgScore}); basketShootBtn.textContent = t('basketPlayAgain'); }, 700);
+    if(bgScore>=3) svc.report('minigame:win', 'basketball', { game:'basketball', label:'basketball' });
   }else{
     setTimeout(()=>{ bgLocked=false; bgT=0; }, 900);
   }
@@ -4834,6 +4882,7 @@ function closeBasketGame(){
   resumeAfterModal();
 }
 function closeActiveModal(){                      // E/Esc/Enter 关闭当前弹窗——弹窗互斥，按打开优先级判断该关哪一个
+  if(svc.closeTopPanel()) return;                       // 任务日志等新面板优先
   if(!endgameEl.classList.contains('hidden')) return;   // 限时挑战结算画面只能靠「再试一次」按钮关闭
   if(!basketModalEl.classList.contains('hidden')) closeBasketGame();
   else if(!defectModalEl.classList.contains('hidden')) closeDefectGame();
@@ -4933,6 +4982,7 @@ function finishDefectGame(){
   defectActionBtn.textContent = t('defectAgain');
   defectActionBtn.style.display = 'inline-block';
   blip(dgCaught>=4 ? 880 : 440, 0.15);
+  if(dgCaught>=4) svc.report('minigame:win', 'defect', { game:'defect', label:'defect' });
 }
 defectCanvas.addEventListener('click', e=>{
   if(dgFinished) return;
@@ -5003,6 +5053,7 @@ function answerCM(i){
     if(bi===q.correct) b.classList.add('right');
     else if(bi===i) b.classList.add('picked-wrong');
   });
+  if(correct) svc.report('dm:correct', q.id, { label:q.id });
   if(correct && !cmDone.has(q.id)){
     cmDone.add(q.id); cmScore += q.points; saveCM(); refreshQuests(); updateCMBoard(); netSendCMScore();
     blip(880,0.12);
@@ -5349,10 +5400,7 @@ document.addEventListener('keydown',e=>{
     player.fly=!player.fly; player.vel.y=0;
     toast(player.fly ? t('flyOn') : t('flyOff'));
   }
-  if(e.code==='KeyQ'){
-    const q=document.getElementById('quests');
-    q.style.display = q.style.display==='block'?'none':'block';
-  }
+  if(e.code==='KeyQ' || e.code==='KeyJ'){ svc.toggleJournal(); }
   if(e.code==='KeyM'){ muted=!muted; setAmbienceMuted(muted); updateMusicPlayback(); toast(muted ? t('sndOff') : t('sndOn')); }
   if(e.code==='KeyP'){ togglePhotoMode(); }
   if(e.code==='Enter' && photoMode){ capturePending=true; }
@@ -5363,6 +5411,9 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space') e.preventDefault();
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
+document.addEventListener('keydown',e=>{            // J / Q 在日志打开时（鼠标已解锁）也要能关闭
+  if((e.code==='KeyJ'||e.code==='KeyQ') && svc && svc.isPanelOpen() && !e.repeat) svc.toggleJournal(false);
+});
 addEventListener('blur',()=>keys.clear());   // 切走窗口时收不到 keyup，否则角色会一直自动前进
 document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElement) keys.clear(); });
 addEventListener('wheel',e=>{
@@ -5444,6 +5495,7 @@ function applyLang(){
   put('btn-join', t('btnJoin'));
   if(!mpDirty) mpStatus.innerHTML = t('mpHint');
   put('ov-credit', t('credit'));
+  if(svc) svc.refreshLang();
   put('quests-title', t('questsTitle'));
   put('btn-close', t('btnClose'));
   put('music-toggle-lbl', t('musicToggle'));
@@ -5623,6 +5675,7 @@ function capturePhoto(){
 document.getElementById('photo-capture-btn').addEventListener('click', ()=>{ capturePending=true; });
 document.getElementById('photo-exit-btn').addEventListener('click', togglePhotoMode);
 
+let locTick = 0;
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
@@ -5650,6 +5703,8 @@ function animate(){
     lastTickSec = null;
   }
   if(!gameEnded && !adMode) checkInfoProximity();
+  locTick -= dt;                                   // 位置区域检测每 0.25 秒一次（任务「参观地点」、进入提示）
+  if(locTick<=0){ locTick=0.25; if(playing() && !adMode) svc.tickLocation(player.pos.x, player.pos.y, player.pos.z); }
   animateRemotes(dt);
   animateNpcs(dt);
   updateDayNight(elapsed); skyDome.position.copy(camera.position);
@@ -5747,6 +5802,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
                   ()=>clearInterval(mineTimer));
   bind('tb-place',()=>doPlace());
   bind('tb-photo',()=>togglePhotoMode());
+  bind('tb-quest',()=>svc.toggleJournal());
   bind('tb-act',  ()=>{
     if(modalOpen){ closeActiveModal(); }
     else if(nearInfo>=0) openInfo(nearInfo);
@@ -5766,7 +5822,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
 
 // 调试/自动化测试钩子
 window.__test = {
-  player, camera, overlay: overlayEl, renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
+  player, camera, overlay: overlayEl, svc:()=>svc, renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
   hostRoom, joinRoom, get,
   lockscreen: lockscreenEl,
   isLocked: ()=>!lockscreenEl.classList.contains('hidden'),
