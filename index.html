@@ -1192,6 +1192,13 @@ function noisy(ox,oy,r,g,b,v,rand,alpha){
     }
   });
 }
+{ // 贴图细节层（独立随机源，不影响上面的图集）：草顶高光草叶、石头裂纹、木板拼缝与钉孔、白混凝土接缝
+  const dr = mulberry32(777), px=(ox,oy,x,y,c)=>{ actx.fillStyle=c; actx.fillRect(ox+x,oy+y,1,1); };
+  paintTile(T.GRASS_TOP,(ox,oy)=>{ for(let i=0;i<14;i++){ const x=Math.floor(dr()*16), y=Math.floor(dr()*15); px(ox,oy,x,y,'rgba(176,222,110,.75)'); px(ox,oy,x,y+1,'rgba(70,128,52,.55)'); } });
+  paintTile(T.STONE,(ox,oy)=>{ for(let i=0;i<3;i++){ let x=Math.floor(dr()*14)+1, y=Math.floor(dr()*14)+1; for(let k=0;k<4;k++){ px(ox,oy,x,y,'rgba(60,60,64,.6)'); x+=dr()<.5?1:0; y+=1; if(x>15||y>15) break; } } });
+  paintTile(T.PLANK,(ox,oy)=>{ for(let x=0;x<16;x++){ px(ox,oy,x,5,'rgba(70,45,20,.45)'); px(ox,oy,x,11,'rgba(70,45,20,.45)'); px(ox,oy,x,0,'rgba(255,230,180,.18)'); } for(const [x,y] of [[2,2],[13,2],[2,8],[13,8],[2,14],[13,14]]) px(ox,oy,x,y,'rgba(60,40,20,.7)'); });
+  paintTile(T.WHITE,(ox,oy)=>{ for(let i=0;i<16;i++){ px(ox,oy,i,15,'rgba(150,165,185,.35)'); px(ox,oy,15,i,'rgba(150,165,185,.35)'); } });
+}
 
 /* ================================================================
    体素世界数据
@@ -1256,6 +1263,11 @@ function placeTree(x,z,rand,leafBlock=B.LEAF){
     if(get(x+dx,yy,z+dz)===B.AIR) set(x+dx,yy,z+dz,leafBlock);
   }
   set(x,top+1,z,leafBlock);
+  const v = ((x*73856093) ^ ((z+ZOFF)*19349663)) >>> 0, kind = (v>>>7)%4;     // 位置哈希决定树形，不消耗 rand()
+  const leaf=(dx,yy,dz)=>{ if(get(x+dx,yy,z+dz)===B.AIR) set(x+dx,yy,z+dz,leafBlock); };
+  if(kind===1){ for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,-1]]) leaf(dx,top-1,dz); }                 // 蓬松型：下摆更宽
+  else if(kind===2){ set(x,top+1,z,B.LOG); leaf(0,top+2,0); for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) leaf(dx,top+1,dz); }   // 高冠型
+  else if(kind===3){ const sx=(v&1)?1:-1; if(get(x+sx,top-1,z)===B.AIR){ set(x+sx,top-1,z,B.LOG); for(const [dx,dy,dz] of [[sx*2,0,0],[sx,1,0],[sx*2,-1,0],[sx,0,1],[sx,0,-1]]) leaf(dx,top-1+dy,dz); } }   // 侧枝型
 }
 
 function placeSakuraTree(x,z,rand){
@@ -1754,6 +1766,10 @@ function generate(){
     // 电脑室 1（南侧，z=-13/-3 两排，Ts Dr Lim SC 所在这一区）集中放置全部 10 台 DataMine 电脑
     CM_TERMINALS.forEach(term => placeComputer(term.x, term.z, term.facing, term.floorY, term.color));
     for(const x of COLS) placeComputer(x,3,1,16);                                       // 电脑室 2 南排：纯装饰座位，屏幕用默认色
+    for(const [px,pz] of [[39,15],[53,15],[39,2],[53,2]]){                    // 电脑室 2 的盆栽
+      set(px,17,pz,B.PLANK); set(px,18,pz,B.LEAF); set(px,19,pz,B.LEAF); set(px+1,18,pz,B.LEAF); set(px-1,18,pz,B.LEAF); set(px,18,pz+1,B.LEAF); set(px,18,pz-1,B.LEAF);
+    }
+    for(let x=43;x<=50;x++){ for(let y=17;y<=18;y++) set(x,y,15,(x===43||x===50||y===18&&false)?B.BLUE:B.WHITE); }   // 南墙白板（蓝框）
     LAB_STATIONS.forEach(st => placeComputer(st.x, st.z, st.facing, st.floorY, labById(st.id).color));   // 电脑室 2 北排：5 个计算机学院实验室终端（各有自己的屏幕颜色）
     placeLamp(46,18.3,-8); placeLamp(46,18.3,8);                          // 两间电脑室各一盏吸顶灯，夜晚点亮
   }
@@ -2993,6 +3009,9 @@ function galleryLabel(text){
   bridgeBanner.scale.set(3.6,0.9,1);
   bridgeBanner.position.set(0.5,9.0,22.6);
   grp.add(bridgeBanner);
+  // 计算机学院入口横幅（电脑室 2 内，挂在终端上方）
+  const academySign=new THREE.Sprite(new THREE.SpriteMaterial({map:galleryLabel('💻 Computing Learning Academy')}));
+  academySign.scale.set(3.6,0.9,1); academySign.position.set(46.5,18.95,14.7); grp.add(academySign);
   // 指示牌：告知玩家电脑室在楼上（自定义添加，x:23,y:12,z:3 附近）
   const compRoomSign=new THREE.Sprite(new THREE.SpriteMaterial({map:galleryLabel('Computer Room — Next Floor Up')}));
   compRoomSign.scale.set(3.2,0.8,1);
