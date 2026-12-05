@@ -30,6 +30,7 @@ export function defaultProfile() {
     daily: { date: '', ids: [] },
     appearance: { shirt: 0x0074ba, skin: 0xf0c8a0, hair: 0x4a3220, style: 'm' },
     hotbar: null,
+    inventory: { owned: {} },     // cosmetics bought with coins: 'slot:id' -> timestamp
     stats: { playSeconds: 0 },
     legacyPending: null,     // read-once data from pre-progression saves
   };
@@ -50,6 +51,7 @@ export class SaveSystem {
     if (raw && typeof raw === 'object' && raw.v === SCHEMA_VERSION) {
       return { ...defaultProfile(), ...raw, daily: { ...defaultProfile().daily, ...(raw.daily || {}) },
                appearance: { ...defaultProfile().appearance, ...(raw.appearance || {}) },
+               inventory: { ...defaultProfile().inventory, ...(raw.inventory || {}) },
                stats: { ...defaultProfile().stats, ...(raw.stats || {}) } };
     }
     const fresh = defaultProfile();
