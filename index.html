@@ -5766,7 +5766,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
 
 // 调试/自动化测试钩子
 window.__test = {
-  player, camera, overlay: overlayEl,
+  player, camera, overlay: overlayEl, renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
   hostRoom, joinRoom, get,
   lockscreen: lockscreenEl,
   isLocked: ()=>!lockscreenEl.classList.contains('hidden'),
