@@ -297,6 +297,13 @@ in the ring courtyard. Ad Mode's guided tour now includes Campus 3.0 stops.
 **Rendering:** tree leaves sway in the wind, faces are shaded more strongly on the
 sun side, fog and draw distance open up as you fly higher, and chunks beyond the fog
 are skipped to keep draw calls down.
+## Phase 1 upgrade (quests · Computing Academy · inventory)
+
+- **Quests** (`J`/`Q`): main, side, daily, exploration, NPC and learning quests defined in `src/config/QuestConfig.js`; XP, coins, levels and achievements share one profile.
+- **Computing Learning Academy**: five lab terminals in Computer Room 2 (Programming, Database, Networking, AI, Cybersecurity), 84 questions in English / Bahasa Malaysia / 中文.
+- **Backpack** (`I`): choose hotbar blocks, change your look (coins unlock extra colours), see your stats.
+- **Run it over http**: the game now loads ES modules from `src/`, so it works on GitHub Pages or `python3 -m http.server`, but not by double-clicking `index.html` (`file://`).
+- Architecture, perf numbers and tests: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Screenshots: `docs/screenshots/`.
 
 ## Full guide
 
