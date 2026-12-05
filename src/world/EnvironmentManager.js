@@ -91,14 +91,19 @@ export class EnvironmentManager {
     const tuftGeo = mergeBoxes([[0, 0.17, 0, 0.05, 0.34, 0.05], [0.07, 0.12, 0.03, 0.045, 0.24, 0.045], [-0.06, 0.14, -0.04, 0.045, 0.28, 0.045], [0.02, 0.1, -0.08, 0.04, 0.2, 0.04]]);
     const stemGeo = mergeBoxes([[0, 0.14, 0, 0.04, 0.28, 0.04]]), headGeo = mergeBoxes([[0, 0.3, 0, 0.15, 0.12, 0.15]]);
     const green = new THREE.Color(), tmp = new THREE.Color(), m = new THREE.Matrix4();
+    // Split into 64x64-cell tiles so each InstancedMesh has a real bounding sphere and is frustum-culled (one big mesh was always drawn in full).
+    const TILE = 64;
     const mk = (geo, list, colorFn, ypos = 4, yaw = true) => {
-      const mat = sway(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); im.count = list.length;
-      list.forEach(([x, z, k], i) => {
-        m.makeRotationY(yaw ? k * 6.28 : 0); m.setPosition(x, ypos, z); im.setMatrixAt(i, m); im.setColorAt(i, colorFn(k, tmp));
-      });
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.frustumCulled = false; this.scene.add(im); this.veg.push(im); return im;
+      const mat = sway(new THREE.MeshBasicMaterial({ color: 0xffffff })), tiles = new Map();
+      for (const e of list) { const key = Math.floor(e[0] / TILE) + ',' + Math.floor(e[1] / TILE); (tiles.get(key) || tiles.set(key, []).get(key)).push(e); }
+      for (const part of tiles.values()) {
+        const im = new THREE.InstancedMesh(geo, mat, part.length);
+        part.forEach(([x, z, k], i) => {
+          m.makeRotationY(yaw ? k * 6.28 : 0); m.setPosition(x, ypos, z); im.setMatrixAt(i, m); im.setColorAt(i, colorFn(k, tmp));
+        });
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.computeBoundingSphere(); this.scene.add(im); this.veg.push(im);
+      }
     };
     mk(tuftGeo, tufts, (k, c) => c.setHSL(0.27 + k * 0.05, 0.55, 0.30 + k * 0.12));
     mk(stemGeo, flowers, (k, c) => c.setHSL(0.30, 0.5, 0.32));

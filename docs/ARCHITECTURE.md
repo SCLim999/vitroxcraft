@@ -72,7 +72,11 @@ src/
   config/      GameConfig.js  QuestConfig.js  LearningConfig.js  learning/*.js (question banks)
   systems/     SaveSystem.js  ProgressionSystem.js  QuestSystem.js  AchievementSystem.js
   learning/    LearningAcademy.js (station registry + activity runner)
-  ui/          ui.css  (design tokens, HUD, journal, academy)  QuestUI.js  PlayerProfile.js  LearningUI.js
+  systems/     …  InventorySystem.js (owned cosmetics, hotbar)
+  world/       EnvironmentManager.js (animated clouds, stars, tile-culled grass/flowers)
+  characters/  CharacterAnimation.js (idle/walk/wave/talk poses)  FirstPersonHand.js
+  config/      …  AppearanceConfig.js (wardrobe)
+  ui/          ui.css  (design tokens, HUD, journal, academy, inventory)  QuestUI.js  PlayerProfile.js  LearningUI.js  InventoryUI.js  strings.js
 ```
 
 Deliberately **not** migrated in this phase: `GameEngine/SceneManager/CameraManager/WorldManager/TerrainManager/BuildingManager` (they share the closure above; moving them without tests would risk the map, and rule 4 says not to break it), the NPC manager and the networking code. `docs/ARCHITECTURE.md` lists them as the next steps once the regression suite has grown.
@@ -90,4 +94,21 @@ Deliberately **not** migrated in this phase: `GameEngine/SceneManager/CameraMana
 
 ## 8. Regression harness
 
-`tests/regression.mjs` (21 checks on the baseline, all passing), `tests/perf.mjs`, `tests/harness.mjs`. They need `npm i playwright three@0.160` (dev only; nothing is added to the shipped game).
+`tests/regression.mjs` (21 desktop + 22 touch), `tests/progression.mjs`, `tests/academy.mjs`, `tests/inventory.mjs`, `tests/perf.mjs`, `tests/screenshots.mjs`, `tests/harness.mjs`, and unit tests run with `node --test tests/unit/*.test.mjs`. They need `npm i playwright three@0.160` (dev only; nothing is added to the shipped game).
+
+
+## 9. Phase 1 results
+
+**Performance, before → after** (same three camera spots, software GL):
+
+| Camera | Draw calls | Triangles | Geometries | Textures |
+|---|---|---|---|---|
+| ground | 453 → 479 | 251k → 301k | 309 → 191 | 48 → 49 |
+| courtyard | 209 → 222 | 127k → 162k | 338 → 207 | 49 → 50 |
+| aerial | 847 → 888 | 484k → 549k | 626 → 416 | 83 → 88 |
+
+Geometry count fell ~35% (avatars share box geometries and colour materials). Draw calls and triangles rose slightly: the upgrade adds animated clouds, stars, grass, flowers and the first-person hand. Grass/flowers are InstancedMesh tiles of 64×64 cells that are frustum-culled (a single always-drawn mesh cost +65k triangles). Heap 59 → 62 MB, load 2.0 → 2.4 s. No real-time shadows (blob shadows only). Not done: chunk distance culling and LOD.
+
+**Tests (all passing):** unit 38, regression 21 (+22 touch), progression 27, academy 22, inventory 10.
+
+**Known gaps:** the top-centre info chip still uses the old cream style; trees, textures and building signage were not re-authored; the engine, NPC manager and networking remain in `index.html`.
