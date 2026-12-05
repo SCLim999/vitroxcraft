@@ -5969,7 +5969,7 @@ const MAP_PLACES=[                                                // 大地图�
   ['Campus 2.0',0,-34,1], ['Campus 3.0',121,-206,1], ['Campus 3.0 · East',112,-27,1],
   ['R&D Building',60,-150,0], ['Central Ring',114,-110,0], ['Office A',150,-176,0], ['Office B',186,-153,0],
   ['Research Hall',184,-190,0], ['Lake Park',-42,-140,0], ['E28 Highway',0,-217,0], ['Car Park',-87,44,0],
-  ['ViTrox Education',177,-24,0], ['Japanese Garden',177,4,0], ['Onsen',177,66,0], ['Basketball',-70,-2,0],
+  ['ViTrox Education',177,-24,0], ['Japanese Garden',177,4,0], ['Onsen',177,62,0], ['Basketball',-45,46,0],
 ];
 function buildBigBg(){
   const W=(WORLD.maxX-WORLD.minX+1)*BIG_PX, H=(WORLD.maxZ-WORLD.minZ+1)*BIG_PX;
@@ -6008,11 +6008,11 @@ function toggleBigMap(v){
   bigmapEl.classList.toggle('hidden', !show);
   if(show){ document.getElementById('bigmap-hint').textContent=t('bigmapHint'); drawBigMap(); }
 }
-/* ---- 远处分块隐藏：雾在 190 格外已完全遮住画面，超出 230 格的分块直接不画（世界扩大后减少绘制调用）---- */
+/* ---- 远处分块隐藏：超出雾的最远距离（再加大半个分块）的分块直接不画，世界扩大后减少绘制调用---- */
 let cullT=0;
 function cullChunks(){
   if((cullT=(cullT+1)%10)!==0) return;                 // 每 10 帧检查一次
-  const cx=camera.position.x, cz=camera.position.z, R2=230*230;
+  const cx=camera.position.x, cz=camera.position.z, R=scene.fog.far+CHUNK*0.75, R2=R*R;            // 与雾的最远距离同步
   for(const [k,c] of chunks){
     if(c._cx===undefined){ const [ci,cj]=k.split(',').map(Number); c._cx=WORLD.minX+ci*CHUNK+CHUNK/2; c._cz=WORLD.minZ+cj*CHUNK+CHUNK/2; }
     const v=(c._cx-cx)**2+(c._cz-cz)**2 < R2;
@@ -6147,6 +6147,9 @@ function animate(){
     if(c.position.x>165) c.position.x=-165;
   }
   swayTime.value = elapsed;
+  { const h=Math.max(0,camera.position.y-20);         // 飞得越高雾越远：俯瞰时能看清整个园区
+    scene.fog.near=70+h*2.5; scene.fog.far=190+h*4.5;
+    if(camera.far<400+h*5){ camera.far=400+h*5; camera.updateProjectionMatrix(); } }
   cullChunks();
   drawMinimap();
   if(!bigmapEl.classList.contains('hidden')) drawBigMap();
@@ -6258,7 +6261,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
 
 // 调试/自动化测试钩子
 window.__test = {
-  player, camera, overlay: overlayEl,
+  player, camera, overlay: overlayEl, renderInfo:()=>({calls:renderer.info.render.calls, tris:renderer.info.render.triangles}),
   hostRoom, joinRoom, get,
   lockscreen: lockscreenEl,
   isLocked: ()=>!lockscreenEl.classList.contains('hidden'),
