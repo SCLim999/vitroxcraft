@@ -605,6 +605,7 @@
 
 <script type="module">
 import { createServices } from './src/core/Services.js';
+import { LAB_STATIONS, labById } from './src/config/LearningConfig.js';
 import * as THREE from 'three';
 
 /* ================================================================
@@ -1697,7 +1698,8 @@ function generate(){
     const COLS = [41,43,46,49,52];                                     // 桌位横坐标（避开室内柱 x=40/48）
     // 电脑室 1（南侧，z=-13/-3 两排，Ts Dr Lim SC 所在这一区）集中放置全部 10 台 DataMine 电脑
     CM_TERMINALS.forEach(term => placeComputer(term.x, term.z, term.facing, term.floorY, term.color));
-    for(const x of COLS){ placeComputer(x,3,1,16); placeComputer(x,13,-1,16); }         // 电脑室 2：两排纯装饰座位，屏幕用默认色
+    for(const x of COLS) placeComputer(x,3,1,16);                                       // 电脑室 2 南排：纯装饰座位，屏幕用默认色
+    LAB_STATIONS.forEach(st => placeComputer(st.x, st.z, st.facing, st.floorY, labById(st.id).color));   // 电脑室 2 北排：5 个计算机学院实验室终端（各有自己的屏幕颜色）
     placeLamp(46,18.3,-8); placeLamp(46,18.3,8);                          // 两间电脑室各一盏吸顶灯，夜晚点亮
   }
 
@@ -2753,6 +2755,15 @@ function refreshDiplomaKioskTags(){
     k._tag.material.needsUpdate = true;
   });
 }
+function refreshLabTags(){
+  LAB_STATIONS.forEach(st=>{
+    if(!st._tag) return;
+    const lab = labById(st.id);
+    st._tag.material.map?.dispose();
+    st._tag.material.map = nameTagTexture(lab.icon+' '+lab.title[lang]);
+    st._tag.material.needsUpdate = true;
+  });
+}
 function refreshCMTerminalTags(){
   CM_TERMINALS.forEach((st,i)=>{
     if(!st._tag) return;
@@ -3002,6 +3013,14 @@ function buildCarMeshes(){
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map:nameTagTexture(label), depthTest:false }));
     tag.scale.set(1.8,0.45,1);
     tag.position.set(st.x+0.5, st.floorY+2.2, st.z+0.5);
+    st._tag = tag;
+    carGroup.add(tag);
+  });
+  LAB_STATIONS.forEach(st=>{                               // 学习实验室终端悬浮名牌
+    const lab = labById(st.id);
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map:nameTagTexture(lab.icon+' '+lab.title[lang]), depthTest:false }));
+    tag.scale.set(2.4,0.6,1);
+    tag.position.set(st.x+0.5, st.floorY+2.3, st.z+0.5);
     st._tag = tag;
     carGroup.add(tag);
   });
@@ -4105,44 +4124,52 @@ btnAnimEl.addEventListener('click', toggleModalAnim);
 /* ---- 附近信息点检测 ---- */
 const promptEl=document.getElementById('prompt');
 const promptText=document.getElementById('prompt-text');
-let nearInfo=-1, nearNpc=-1, nearCM=-1, nearKiosk=-1, nearPillar=-1, nearResetCM=false;
+let nearInfo=-1, nearNpc=-1, nearCM=-1, nearKiosk=-1, nearPillar=-1, nearResetCM=false, nearLab=-1;
 function checkInfoProximity(){
-  nearInfo=-1; nearNpc=-1; nearCM=-1; nearKiosk=-1; nearPillar=-1; nearResetCM=false;
+  nearInfo=-1; nearNpc=-1; nearCM=-1; nearKiosk=-1; nearPillar=-1; nearResetCM=false; nearLab=-1;
   let best=3.8;
   INFO_POINTS.forEach((p,i)=>{
     const d=Math.hypot(p.x+0.5-player.pos.x, p.y-player.pos.y, p.z+0.5-player.pos.z);
     if(d<best){ best=d; nearInfo=i; }
   });
+  let bestN=4.0;
   if(nearInfo<0){
-    let bestN=4.0;
     NPCS.forEach((n,i)=>{
       const g=npcObjs[i].group.position;   // 用实时位置（NPC 会走动）
       const d=Math.hypot(g.x-player.pos.x, n.y-player.pos.y, g.z-player.pos.z);
       if(d<bestN){ bestN=d; nearNpc=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0){
+  if(nearInfo<0 && nearCM<0){                    // 学习实验室终端：和 NPC 比距离，谁更近就选谁（讲师常在过道上走动）
+    let bestL=3.2;
+    LAB_STATIONS.forEach((s,i)=>{
+      const d=Math.hypot(s.x+0.5-player.pos.x, s.floorY-player.pos.y, s.z+0.5-player.pos.z);
+      if(d<bestL){ bestL=d; nearLab=i; }
+    });
+    if(nearLab>=0 && nearNpc>=0){ if(bestL<=bestN) nearNpc=-1; else nearLab=-1; }
+  }
+  if(nearInfo<0 && nearNpc<0 && nearLab<0){
     let bestC=3.2;
     CM_TERMINALS.forEach((s,i)=>{
       const d=Math.hypot(s.x+0.5-player.pos.x, s.floorY-player.pos.y, s.z+0.5-player.pos.z);
       if(d<bestC){ bestC=d; nearCM=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0){
     let bestK=3.2;
     DIPLOMA_KIOSKS.forEach((k,i)=>{
       const d=Math.hypot(k.x+0.5-player.pos.x, k.floorY-player.pos.y, k.z+0.5-player.pos.z);
       if(d<bestK){ bestK=d; nearKiosk=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearKiosk<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0 && nearKiosk<0){
     let bestP=3.2;
     IACTG_PILLARS.forEach((p,i)=>{
       const d=Math.hypot(p.x+0.5-player.pos.x, p.floorY-player.pos.y, p.z+0.5-player.pos.z);
       if(d<bestP){ bestP=d; nearPillar=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearKiosk<0 && nearPillar<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0 && nearKiosk<0 && nearPillar<0){
     const r=CM_RESET_TERMINAL;
     const d=Math.hypot(r.x+0.5-player.pos.x, r.floorY-player.pos.y, r.z+0.5-player.pos.z);
     if(d<3.2) nearResetCM=true;
@@ -4160,6 +4187,10 @@ function checkInfoProximity(){
     const ch = CM_CHAPTERS[CM_TERMINALS[nearCM].chapterIdx];
     const {done,total} = cmChapterProgress(ch);
     promptText.textContent = ' 💻 ' + ch.title[lang] + (done===total ? t('promptCMRedo') : t('promptCMStart'));
+    promptEl.style.display='block';
+  }else if(nearLab>=0){
+    const lab = labById(LAB_STATIONS[nearLab].id), pr = svc.academy.progress(lab.id);
+    promptText.textContent = ' ' + lab.icon + ' ' + lab.title[lang] + ' (' + pr.done + '/' + pr.total + ')' + (lang==='zh'?' — 按 E 进入':lang==='ms'?' — tekan E untuk masuk':' — press E to enter');
     promptEl.style.display='block';
   }else if(nearKiosk>=0){
     promptText.textContent = ' ' + DIPLOMA_KIOSKS[nearKiosk].title[lang] + t('promptLearn');
@@ -4881,8 +4912,8 @@ function closeBasketGame(){
   bgRaf = null;
   resumeAfterModal();
 }
-function closeActiveModal(){                      // E/Esc/Enter 关闭当前弹窗——弹窗互斥，按打开优先级判断该关哪一个
-  if(svc.closeTopPanel()) return;                       // 任务日志等新面板优先
+function closeActiveModal(code){                      // E/Esc/Enter 关闭当前弹窗——弹窗互斥，按打开优先级判断该关哪一个
+  if(svc.closeTopPanel(code)) return;                       // 任务日志等新面板优先
   if(!endgameEl.classList.contains('hidden')) return;   // 限时挑战结算画面只能靠「再试一次」按钮关闭
   if(!basketModalEl.classList.contains('hidden')) closeBasketGame();
   else if(!defectModalEl.classList.contains('hidden')) closeDefectGame();
@@ -5383,16 +5414,17 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('keydown',e=>{
   if(e.code==='KeyE'){
     if(e.repeat) return;     // 按住 E 会连续触发，弹窗会反复开关
-    if(modalOpen){ closeActiveModal(); return; }
+    if(modalOpen){ closeActiveModal('KeyE'); return; }
     if(playing() && nearInfo>=0){ openInfo(nearInfo); return; }
     if(playing() && nearNpc>=0){ openNpc(nearNpc); return; }
     if(playing() && nearCM>=0){ openDataMine(nearCM); return; }
+    if(playing() && nearLab>=0){ svc.openLab(LAB_STATIONS[nearLab].id); return; }
     if(playing() && nearKiosk>=0){ openDiplomaKiosk(nearKiosk); return; }
     if(playing() && nearPillar>=0){ openIactgPillar(nearPillar); return; }
     if(playing() && nearResetCM){ resetDataMineScore(); return; }
   }
   if(modalOpen && (e.code==='Escape'||e.code==='Enter')){
-    closeActiveModal(); return;
+    closeActiveModal(e.code); return;
   }
   if(!locked) return;
   keys.add(e.code);
@@ -5511,6 +5543,7 @@ function applyLang(){
   updateCMBoard();
   refreshDiplomaKioskTags();
   refreshCMTerminalTags();
+  refreshLabTags();
   refreshQuests();
   buildHotbar();
   document.querySelectorAll('.lang-btn').forEach(b=>
@@ -5808,6 +5841,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
     else if(nearInfo>=0) openInfo(nearInfo);
     else if(nearNpc>=0) openNpc(nearNpc);
     else if(nearCM>=0) openDataMine(nearCM);
+    else if(nearLab>=0) svc.openLab(LAB_STATIONS[nearLab].id);
     else if(nearKiosk>=0) openDiplomaKiosk(nearKiosk);
     else if(nearPillar>=0) openIactgPillar(nearPillar);
     else if(nearResetCM) resetDataMineScore();
@@ -5822,7 +5856,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
 
 // 调试/自动化测试钩子
 window.__test = {
-  player, camera, overlay: overlayEl, svc:()=>svc, renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
+  player, camera, overlay: overlayEl, svc:()=>svc, nearLab:()=>nearLab, labStations:()=>LAB_STATIONS.map(s=>({id:s.id,x:s.x,z:s.z,floorY:s.floorY})), renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
   hostRoom, joinRoom, get,
   lockscreen: lockscreenEl,
   isLocked: ()=>!lockscreenEl.classList.contains('hidden'),

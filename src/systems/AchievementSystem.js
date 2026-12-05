@@ -9,7 +9,7 @@ export class AchievementSystem {
   }
   init() {
     const check = () => this.check();
-    for (const e of ['xp:gain', 'quest:complete', 'level:up', 'level:set']) this._off.push(this.bus.on(e, check));
+    for (const e of ['xp:gain', 'quest:complete', 'level:up', 'level:set', 'lab:mastered']) this._off.push(this.bus.on(e, check));
     this.check(true);
   }
   dispose() { this._off.forEach(f => f()); this._off = []; }

@@ -10,6 +10,9 @@ const S = {
     achievement: '成就解锁', xpGain: '经验', offer: '📜 任务：', offerAccept: '接受', difficulty: { easy: '简单', normal: '普通', hard: '困难' },
     from: '委托人', progress: '进度', ach: { unlocked: '已解锁', locked: '未解锁' }, tracker: '当前任务', journalHint: '按 J 打开任务日志',
     daily: '今日任务', expired: '已过期', completedOn: '完成于',
+    lab: { learn: '你将学到', start: '开始', again: '再试一次', review: '复习', back: '返回实验室', next: '下一题', finish: '完成', of: '/', module: '活动',
+      done: '已完成', correct: '答对', passMark: '答对一半以上（60%）即算完成', progress: '总进度', mastered: '🎓 本实验室全部完成！', right: '答对了！', wrong: '再想想',
+      result: '结果', passed: '🎉 通过！', failed: '差一点点——看看解析再试一次吧。', score: '得分', gained: '获得', type: '题型', hint: '按 1–4 选择，Enter 继续', stations: '计算机学院实验室', all: '全部进度', close: '关闭' },
   },
   en: {
     level: 'Level', xp: 'XP', coins: 'Coins', you: 'You',
@@ -21,6 +24,9 @@ const S = {
     achievement: 'Achievement unlocked', xpGain: 'XP', offer: '📜 Quest: ', offerAccept: 'Accept', difficulty: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
     from: 'Given by', progress: 'Progress', ach: { unlocked: 'Unlocked', locked: 'Locked' }, tracker: 'Current quest', journalHint: 'Press J for the Quest Journal',
     daily: 'Today', expired: 'Expired', completedOn: 'Completed',
+    lab: { learn: 'What you will learn', start: 'Start', again: 'Try again', review: 'Review', back: 'Back to the lab', next: 'Next question', finish: 'Finish', of: '/', module: 'Activity',
+      done: 'Completed', correct: 'correct', passMark: 'Get 60% or more right to complete an activity', progress: 'Overall progress', mastered: '🎓 Lab mastered!', right: 'Correct!', wrong: 'Not quite',
+      result: 'Result', passed: '🎉 Passed!', failed: 'So close — read the explanations and try again.', score: 'Score', gained: 'Earned', type: 'Type', hint: 'Press 1–4 to answer, Enter to continue', stations: 'Computing Academy Labs', all: 'All labs', close: 'Close' },
   },
   ms: {
     level: 'Tahap', xp: 'XP', coins: 'Syiling', you: 'Anda',
@@ -32,6 +38,9 @@ const S = {
     achievement: 'Pencapaian dibuka', xpGain: 'XP', offer: '📜 Misi: ', offerAccept: 'Terima', difficulty: { easy: 'Mudah', normal: 'Biasa', hard: 'Sukar' },
     from: 'Diberi oleh', progress: 'Kemajuan', ach: { unlocked: 'Dibuka', locked: 'Terkunci' }, tracker: 'Misi semasa', journalHint: 'Tekan J untuk Jurnal Misi',
     daily: 'Hari ini', expired: 'Tamat tempoh', completedOn: 'Selesai',
+    lab: { learn: 'Apa yang anda akan pelajari', start: 'Mula', again: 'Cuba lagi', review: 'Ulang kaji', back: 'Kembali ke makmal', next: 'Soalan seterusnya', finish: 'Tamat', of: '/', module: 'Aktiviti',
+      done: 'Selesai', correct: 'betul', passMark: 'Dapatkan 60% atau lebih betul untuk melengkapkan aktiviti', progress: 'Kemajuan keseluruhan', mastered: '🎓 Makmal dikuasai!', right: 'Betul!', wrong: 'Hampir',
+      result: 'Keputusan', passed: '🎉 Lulus!', failed: 'Hampir — baca penjelasan dan cuba lagi.', score: 'Skor', gained: 'Diperoleh', type: 'Jenis', hint: 'Tekan 1–4 untuk menjawab, Enter untuk teruskan', stations: 'Makmal Akademi Pengkomputeran', all: 'Semua makmal', close: 'Tutup' },
   },
 };
 export const ui = (lang, key) => (S[lang] ?? S.en)[key] ?? S.en[key] ?? key;

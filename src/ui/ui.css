@@ -120,3 +120,42 @@ body.ad-mode #vx-profile, body.ad-mode #vx-tracker, body.ad-mode #vx-notify, bod
   #vx-notify { top: 150px; right: 6px; width: 230px; }
   .vx-q li { grid-template-columns: 16px 1fr 50px 36px; }
 }
+
+/* ---- Computing Academy ---- */
+.vx-lab { --lab: var(--vx-blue); }
+.vx-lab > header { background: linear-gradient(135deg, var(--vx-navy), var(--lab)); }
+.vx-intro { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.vx-objs { background: #fff; border-radius: var(--vx-r); padding: 10px 14px; border-left: 5px solid var(--lab); }
+.vx-objs h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--lab); }
+.vx-objs ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.vx-pass { margin: 0; font-size: 12.5px; }
+.vx-mods { display: grid; gap: 10px; }
+.vx-mod { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; background: #fff; border-radius: var(--vx-r); padding: 10px 14px; box-shadow: 0 2px 8px rgba(11, 42, 74, .08); }
+.vx-mod.done { background: linear-gradient(135deg, #f0fff4, #fff); }
+.vx-mi { font-size: 30px; text-align: center; }
+.vx-mb b { display: block; font-size: 15px; } .vx-mb small { display: block; color: #4b6279; font-size: 12.5px; margin-bottom: 4px; } .vx-mb em { font-style: normal; font-size: 12px; color: var(--vx-g500); }
+.vx-mini.big { height: 8px; }
+.vx-mastered { text-align: center; font-weight: 800; color: var(--vx-gold-d); background: linear-gradient(135deg, #fffbea, #fff1c2); border: 2px solid var(--vx-gold); border-radius: var(--vx-r); padding: 10px; }
+.vx-qhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vx-qt { background: var(--lab); color: #fff; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 12px; }
+.vx-qn { color: var(--vx-g500); font-size: 12.5px; font-weight: 600; }
+.vx-code { margin: 0; background: #0d1b2e; color: #c8f3e0; font: 13px/1.55 Consolas, Menlo, monospace; padding: 12px 14px; border-radius: var(--vx-r-s); overflow-x: auto; border-left: 4px solid var(--vx-cyan); white-space: pre; }
+.vx-prompt { margin: 2px 0 0; font-size: 17px; line-height: 1.4; }
+.vx-opts { display: grid; gap: 8px; }
+.vx-opt { display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; font-size: 14.5px; color: var(--vx-ink); background: #fff; border: 2px solid var(--vx-g300); border-radius: 10px; padding: 9px 12px; cursor: pointer; transition: border-color .12s, transform .12s; }
+.vx-opt:hover:not(:disabled) { border-color: var(--lab); transform: translateX(3px); }
+.vx-opt span { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--vx-g100); display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.vx-opt em { font-style: normal; flex: 1; }
+.vx-opt:disabled { cursor: default; opacity: .75; }
+.vx-opt.right { border-color: var(--vx-green); background: #effcf2; opacity: 1; } .vx-opt.right span { background: var(--vx-green); color: #fff; }
+.vx-opt.wrong { border-color: var(--vx-red); background: #fff1f1; opacity: 1; } .vx-opt.wrong span { background: var(--vx-red); color: #fff; }
+.vx-fb { border-radius: var(--vx-r-s); padding: 10px 14px; font-size: 14px; line-height: 1.55; display: grid; gap: 2px; }
+.vx-fb.ok { background: #effcf2; border-left: 5px solid var(--vx-green); } .vx-fb.bad { background: #fff6e8; border-left: 5px solid var(--vx-gold); }
+.vx-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vx-nav.hidden, .vx-fb.hidden { display: none; }
+.vx-result { text-align: center; display: grid; gap: 8px; padding: 6px 0; }
+.vx-result h3 { margin: 0; font-size: 22px; } .vx-result.fail h3 { color: var(--vx-gold-d); } .vx-result.pass h3 { color: var(--vx-green-d); }
+.vx-big { font-size: 56px; font-weight: 800; color: var(--lab); line-height: 1; }
+.vx-gain { margin: 0; color: var(--vx-gold-d); font-weight: 800; }
+.vx-result .vx-nav { justify-content: center; margin-top: 6px; }
+@media (max-width: 700px) { .vx-mod { grid-template-columns: 34px 1fr; } .vx-mod button { grid-column: 1 / -1; } .vx-code { font-size: 12px; } }

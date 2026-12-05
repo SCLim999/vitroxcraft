@@ -7,6 +7,9 @@ import { LocationSystem } from '../systems/LocationSystem.js';
 import { QUESTS, ACHIEVEMENTS, LOCATIONS, NPC_TAGS } from '../config/QuestConfig.js';
 import { PlayerProfile } from '../ui/PlayerProfile.js';
 import { QuestUI } from '../ui/QuestUI.js';
+import { LearningAcademy } from '../learning/LearningAcademy.js';
+import { LearningUI } from '../ui/LearningUI.js';
+import { LABS } from '../config/LearningConfig.js';
 
 /** Convert pre-progression saves into activities (silently), so nobody loses what they already did. Runs once. */
 function migrateLegacy(save, prog) {
@@ -41,6 +44,8 @@ export function createServices(engine) {
   const profile = new PlayerProfile({ save, progression, bus, getLang, getName: () => engine.getName() || save.data.name }).mount();
   const questUI = new QuestUI({ quests, achievements, save, bus, getLang, engine }).mount();
   questUI.bindNotifications(profile);
+  const academy = new LearningAcademy({ save, bus, progression });
+  const learningUI = new LearningUI({ academy, bus, getLang, engine, labs: LABS }).mount();
 
   const report = (type, key, payload = {}) => {
     if (type === 'npc:talk') payload = { tags: NPC_TAGS[key] || [], ...payload };
@@ -53,16 +58,22 @@ export function createServices(engine) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) save.flush(); });
 
   return {
-    bus, save, progression, quests, achievements, profile, questUI, locations,
+    bus, save, progression, quests, achievements, profile, questUI, locations, academy, learningUI,
     report,
     offerFor: npcName => quests.availableFrom(npcName)[0] ?? null,
     tickLocation(x, y, z) {
       const zone = locations.update(x, y, z);
       if (zone !== lastZone) { lastZone = zone; engine.onLocation?.(zone); }
     },
-    refreshLang() { profile.refresh(); questUI.renderTracker(); if (questUI.open) questUI.renderJournal(); },
+    refreshLang() { profile.refresh(); questUI.renderTracker(); if (questUI.open) questUI.renderJournal(); if (learningUI.open) learningUI.render(); },
+    openLab(id) { if (questUI.open) questUI.toggle(false); learningUI.show(id); },
     toggleJournal(v) { questUI.toggle(v); },
-    isPanelOpen: () => questUI.open,
-    closeTopPanel() { if (questUI.open) { questUI.toggle(false); return true; } return false; },
+    isPanelOpen: () => questUI.open || learningUI.open,
+    /** Close whichever new panel is open. `code` = the key pressed (Enter never closes the academy). */
+    closeTopPanel(code) {
+      if (learningUI.open) { if (code !== 'Enter') learningUI.close(); return true; }
+      if (questUI.open) { questUI.toggle(false); return true; }
+      return false;
+    },
   };
 }
