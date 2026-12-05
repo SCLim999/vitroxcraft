@@ -391,7 +391,9 @@
     #menu-panel h1 { font-size:20px; }
     .menu-tagline { font-size:14px; }
   }
+  #quests { display:none !important; }   /* 旧任务清单已由任务日志（J）取代 */
 </style>
+<link rel="stylesheet" href="src/ui/ui.css">
 </head>
 <body>
 
@@ -423,6 +425,7 @@
     <button class="tbtn" id="tb-place">🧱</button>
     <button class="tbtn" id="tb-act">💬</button>
     <button class="tbtn" id="tb-photo">📷</button>
+    <button class="tbtn" id="tb-quest">📜</button>
   </div>
   <button id="tb-menu">☰</button>
 </div>
@@ -527,6 +530,7 @@
       <button class="btn" id="btn-anim" style="display:none"></button>
       <button class="btn" id="btn-play-basket" style="display:none"></button>
       <button class="btn" id="btn-play-defect" style="display:none"></button>
+      <button class="btn" id="btn-quest" style="display:none"></button>
     </div>
   </div>
 </div>
@@ -600,6 +604,12 @@
 </script>
 
 <script type="module">
+import { createServices } from './src/core/Services.js';
+import { LAB_STATIONS, labById } from './src/config/LearningConfig.js';
+import { EnvironmentManager } from './src/world/EnvironmentManager.js';
+import { createBlobShadow, poseIdle, poseWalk, poseWave, poseTalk } from './src/characters/CharacterAnimation.js';
+import { FirstPersonHand } from './src/characters/FirstPersonHand.js';
+import { WARDROBE, sanitizeLook } from './src/config/AppearanceConfig.js';
 import * as THREE from 'three';
 
 /* ================================================================
@@ -936,6 +946,7 @@ ms: {
   blocks:{1:'Rumput',2:'Tanah',3:'Batu',4:'Konkrit Putih',5:'Kaca',6:'Papan',7:'Balak',8:'Daun',9:'Air',10:'Jubin',11:'Biru ViTrox',12:'Blok Maklumat',13:'Laluan',14:'Konkrit Kelabu',15:'Panel Solar',16:'Keluli',17:'Asfalt',18:'Gelanggang Hijau',19:'Gelanggang Merah',20:'Merah',21:'Hitam',22:'Kuning'},
 },
 };
+let svc = null;          // quest / progression / achievement services (src/core/Services.js), created below
 let lang = (()=>{
   try{ const s=localStorage.getItem('vitroxcraft_lang'); if(s && STR[s]) return s; }catch(e){}
   const n=(navigator.language||'en').toLowerCase();
@@ -1691,7 +1702,8 @@ function generate(){
     const COLS = [41,43,46,49,52];                                     // 桌位横坐标（避开室内柱 x=40/48）
     // 电脑室 1（南侧，z=-13/-3 两排，Ts Dr Lim SC 所在这一区）集中放置全部 10 台 DataMine 电脑
     CM_TERMINALS.forEach(term => placeComputer(term.x, term.z, term.facing, term.floorY, term.color));
-    for(const x of COLS){ placeComputer(x,3,1,16); placeComputer(x,13,-1,16); }         // 电脑室 2：两排纯装饰座位，屏幕用默认色
+    for(const x of COLS) placeComputer(x,3,1,16);                                       // 电脑室 2 南排：纯装饰座位，屏幕用默认色
+    LAB_STATIONS.forEach(st => placeComputer(st.x, st.z, st.facing, st.floorY, labById(st.id).color));   // 电脑室 2 北排：5 个计算机学院实验室终端（各有自己的屏幕颜色）
     placeLamp(46,18.3,-8); placeLamp(46,18.3,8);                          // 两间电脑室各一盏吸顶灯，夜晚点亮
   }
 
@@ -2420,14 +2432,29 @@ atlasTex.colorSpace = THREE.SRGBColorSpace;
 
 const matOpaque = new THREE.MeshBasicMaterial({ map:atlasTex, vertexColors:true });
 const matTrans  = new THREE.MeshBasicMaterial({ map:atlasTex, vertexColors:true, transparent:true });
+// 动画植被与水面：网格里的 sway / wave 属性标记「树叶顶部顶点」和「水面顶点」，顶点着色器按时间做轻微位移（全场共用一个 uTime）
+const uTime = { value:0 };
+matOpaque.onBeforeCompile = sh=>{
+  sh.uniforms.uTime = uTime;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uTime;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.x += sway*sin(uTime*1.7+position.x*0.45+position.z*0.31)*0.07;\n  transformed.z += sway*cos(uTime*1.3+position.x*0.27+position.z*0.5)*0.07;');
+};
+matTrans.onBeforeCompile = sh=>{
+  sh.uniforms.uTime = uTime;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float wave;\nuniform float uTime;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y += wave*(sin(uTime*1.6+position.x*0.9+position.z*0.7)*0.035 + sin(uTime*2.3-position.x*0.6+position.z*1.1)*0.02 - 0.07);')
+    .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= 1.0 + wave*0.16*sin(uTime*2.1+position.x*1.3+position.z*1.1);');
+};
 
 const FACES = [
-  { dir:[-1,0,0], shade:0.80, corners:[{p:[0,1,0],uv:[0,1]},{p:[0,0,0],uv:[0,0]},{p:[0,1,1],uv:[1,1]},{p:[0,0,1],uv:[1,0]}] },
-  { dir:[ 1,0,0], shade:0.80, corners:[{p:[1,1,1],uv:[0,1]},{p:[1,0,1],uv:[0,0]},{p:[1,1,0],uv:[1,1]},{p:[1,0,0],uv:[1,0]}] },
+  { dir:[-1,0,0], shade:0.74, corners:[{p:[0,1,0],uv:[0,1]},{p:[0,0,0],uv:[0,0]},{p:[0,1,1],uv:[1,1]},{p:[0,0,1],uv:[1,0]}] },
+  { dir:[ 1,0,0], shade:0.86, corners:[{p:[1,1,1],uv:[0,1]},{p:[1,0,1],uv:[0,0]},{p:[1,1,0],uv:[1,1]},{p:[1,0,0],uv:[1,0]}] },
   { dir:[0,-1,0], shade:0.55, corners:[{p:[1,0,1],uv:[1,0]},{p:[0,0,1],uv:[0,0]},{p:[1,0,0],uv:[1,1]},{p:[0,0,0],uv:[0,1]}] },
   { dir:[0, 1,0], shade:1.00, corners:[{p:[0,1,1],uv:[1,1]},{p:[1,1,1],uv:[0,1]},{p:[0,1,0],uv:[1,0]},{p:[1,1,0],uv:[0,0]}] },
-  { dir:[0,0,-1], shade:0.68, corners:[{p:[1,0,0],uv:[0,0]},{p:[0,0,0],uv:[1,0]},{p:[1,1,0],uv:[0,1]},{p:[0,1,0],uv:[1,1]}] },
-  { dir:[0,0, 1], shade:0.68, corners:[{p:[0,0,1],uv:[0,0]},{p:[1,0,1],uv:[1,0]},{p:[0,1,1],uv:[0,1]},{p:[1,1,1],uv:[1,1]}] },
+  { dir:[0,0,-1], shade:0.62, corners:[{p:[1,0,0],uv:[0,0]},{p:[0,0,0],uv:[1,0]},{p:[1,1,0],uv:[0,1]},{p:[0,1,0],uv:[1,1]}] },
+  { dir:[0,0, 1], shade:0.78, corners:[{p:[0,0,1],uv:[0,0]},{p:[1,0,1],uv:[1,0]},{p:[0,1,1],uv:[0,1]},{p:[1,1,1],uv:[1,1]}] },
 ];
 
 const CHUNK = 16;
@@ -2468,7 +2495,7 @@ function buildChunk(ci,cj){
   const x0 = WORLD.minX + ci*CHUNK, z0 = WORLD.minZ + cj*CHUNK;
   const built = {};
   for(const pass of ['opaque','trans']){
-    const positions=[], normals=[], uvs=[], colors=[], indices=[];
+    const positions=[], normals=[], uvs=[], colors=[], flags=[], indices=[];
     for(let x=x0; x<x0+CHUNK && x<=WORLD.maxX; x++)
     for(let z=z0; z<z0+CHUNK && z<=WORLD.maxZ; z++)
     for(let y=0; y<SY; y++){
@@ -2510,6 +2537,8 @@ function buildChunk(ci,cj){
           uvs.push(uu,vv);
           const sh = face.shade * AO_LEVELS[ao[k]];
           colors.push(sh,sh,sh);
+          // flags：不透明 pass = 树叶顶部（摇摆）；透明 pass = 水面顶部（起伏）
+          flags.push( trans ? (b===B.WATER && f===3 ? 1 : 0) : ((b===B.LEAF||b===B.BLOSSOM) && c.p[1]===1 ? 1 : 0) );
         }
         if(ao[0]+ao[3] > ao[1]+ao[2]) indices.push(base,base+1,base+3, base,base+3,base+2);
         else indices.push(base,base+1,base+2, base+2,base+1,base+3);
@@ -2521,6 +2550,7 @@ function buildChunk(ci,cj){
     geo.setAttribute('normal',   new THREE.Float32BufferAttribute(normals,3));
     geo.setAttribute('uv',       new THREE.Float32BufferAttribute(uvs,2));
     geo.setAttribute('color',    new THREE.Float32BufferAttribute(colors,3));
+    geo.setAttribute(pass==='opaque' ? 'sway' : 'wave', new THREE.Float32BufferAttribute(flags,1));
     geo.setIndex(indices);
     const mesh = new THREE.Mesh(geo, pass==='opaque'?matOpaque:matTrans);
     mesh.frustumCulled = true;
@@ -2541,17 +2571,8 @@ function flushDirty(){
 }
 
 /* ---- 云朵 ---- */
-const clouds=[];
-{
-  const rand = mulberry32(777);
-  const cmat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.85 });
-  for(let i=0;i<28;i++){
-    const w=10+rand()*16, d=8+rand()*12;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w,2,d), cmat);
-    m.position.set((rand()*2-1)*155, 46+rand()*14, (rand()*2-1)*130);
-    scene.add(m); clouds.push(m);
-  }
-}
+/* 云、星空、草丛与花：见 src/world/EnvironmentManager.js（实例化渲染，几个绘制调用）*/
+const env = new EnvironmentManager({ scene, uTime });
 
 /* ---- 信息点漂浮标记 ---- */
 const markers=[];
@@ -2745,6 +2766,15 @@ function refreshDiplomaKioskTags(){
     if(!k._tag) return;
     k._tag.material.map = kioskTagTexture(k.tag[lang]);
     k._tag.material.needsUpdate = true;
+  });
+}
+function refreshLabTags(){
+  LAB_STATIONS.forEach(st=>{
+    if(!st._tag) return;
+    const lab = labById(st.id);
+    st._tag.material.map?.dispose();
+    st._tag.material.map = nameTagTexture(lab.icon+' '+lab.title[lang]);
+    st._tag.material.needsUpdate = true;
   });
 }
 function refreshCMTerminalTags(){
@@ -2999,6 +3029,14 @@ function buildCarMeshes(){
     st._tag = tag;
     carGroup.add(tag);
   });
+  LAB_STATIONS.forEach(st=>{                               // 学习实验室终端悬浮名牌
+    const lab = labById(st.id);
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map:nameTagTexture(lab.icon+' '+lab.title[lang]), depthTest:false }));
+    tag.scale.set(2.4,0.6,1);
+    tag.position.set(st.x+0.5, st.floorY+2.3, st.z+0.5);
+    st._tag = tag;
+    carGroup.add(tag);
+  });
   const dummy=new THREE.Object3D();
   for(const b of buckets.values()){
     const im=new THREE.InstancedMesh(b.geo, b.mat, b.list.length);
@@ -3120,6 +3158,11 @@ function raycast(maxDist){
   }
   return null;
 }
+
+/* ---- 第一人称手臂（穿着你选的衣服 / 肤色）---- */
+scene.add(camera);                                  // 手臂挂在相机上，相机必须在场景里才会渲染
+const hand = new FirstPersonHand(camera);
+function applyAppearance(){ hand.setColors(svc.save.data.appearance); }
 
 /* ---- 简易音效 ---- */
 let audio=null, muted=false;
@@ -3752,6 +3795,34 @@ function refreshQuests(){
 refreshQuests();
 
 /* ================================================================
+   进度系统（src/ 下的 ES 模块）：经验 / 金币 / 等级 / 任务 / 成就
+   引擎只负责「报告玩家做了什么」：svc.report(类型, 唯一标识, 附加信息)，奖励与任务进度都在模块里处理
+================================================================ */
+svc = createServices({
+  getLang: ()=>lang,
+  getName: ()=> (document.getElementById('player-name')||{}).value || '',
+  onPanelOpen(){ modalOpen=true; if(document.pointerLockElement) document.exitPointerLock(); },
+  onPanelClose(){ modalOpen=false; resumeAfterModal(); },
+  onLocation: zone => { if(zone) noteLocation(zone); },
+  defaultHotbar: HOT.slice(),
+  blocks: ()=> Object.values(B).filter(b=>b!==B.AIR&&b!==B.WATER&&b!==B.ONSEN&&b!==B.INFO&&BLOCK_DEF[b]).map(id=>({id,name:l=>(STR[l].blocks&&STR[l].blocks[id])||STR.en.blocks[id]||''})),
+  drawBlock: (c,b)=>{ const tile=(b===B.GRASS)?T.GRASS_SIDE:BLOCK_DEF[b].side; c.getContext('2d').drawImage(atlas,(tile%ATLAS_COLS)*16,Math.floor(tile/ATLAS_COLS)*16,16,16,0,0,16,16); },
+  getHotSel: ()=>hotSel,
+  setHotSel: i=>{ hotSel=i; buildHotbar(); },
+});
+function syncHotbar(){ const h=svc.inventory.hotbar(); h.forEach((b,i)=>{ if(BLOCK_DEF[b]) HOT[i]=b; }); buildHotbar(); }
+syncHotbar(); applyAppearance();
+svc.bus.on('hotbar:change',syncHotbar);
+svc.bus.on('appearance:change',()=>{ applyAppearance(); if(typeof netSendLook==='function') netSendLook(); });
+let lastLocNote = 0;
+function noteLocation(zone){                       // 「📍 进入……」提示，8 秒内不重复提示同一区域
+  const now = performance.now();
+  if(zone._noted && now - zone._noted < 8000) return;
+  zone._noted = now; lastLocNote = now;
+  svc.profile.notify({ icon:'📍', kind:'info', title:zone.name[lang], text:'', ms:2600 });
+}
+
+/* ================================================================
    文字转语音（Web Speech API，浏览器原生朗读，无需联网/密钥）
 ================================================================ */
 const TTS_LANG = { zh:'zh-CN', en:'en-US', ms:'ms-MY' };
@@ -3915,6 +3986,7 @@ function openInfo(i){
   if(ttsAuto) speakText(currentSpeech, currentGender);
   const isNew = !visited.has(i);
   visited.add(i); saveVisited(); refreshQuests();
+  svc.report('info:read', i, { label:p.title.en });
   blip(660,0.12);
   if(isNew && visited.size===INFO_POINTS.length){
     setTimeout(()=>toast(t('congrats',{n:INFO_POINTS.length})),400);
@@ -3933,6 +4005,7 @@ function resumeAfterModal(){
   }
 }
 function closeInfo(){
+  talkingNpc = -1;
   modalEl.classList.add('hidden');
   modalOpen=false;
   stopSpeak();
@@ -3942,6 +4015,7 @@ function closeInfo(){
 document.getElementById('btn-close').addEventListener('click',closeInfo);
 function openDiplomaKiosk(i){
   const p=DIPLOMA_KIOSKS[i];
+  svc.report('kiosk:read', p.id, { tags: p.id.startsWith('dk') ? ['diploma'] : [], label:p.tag.en });
   document.getElementById('modal-title').textContent = p.title[lang];
   document.getElementById('modal-en').textContent = (lang==='en') ? p.title.ms : p.title.en;
   document.getElementById('modal-text').textContent = p.text[lang];
@@ -3955,6 +4029,7 @@ function openDiplomaKiosk(i){
 }
 function openIactgPillar(i){
   const p=IACTG_PILLARS[i];
+  svc.report('pillar:read', p.label, { label:p.label });
   document.getElementById('modal-title').textContent = p.title[lang];
   document.getElementById('modal-en').textContent = (lang==='en') ? p.title.ms : p.title.en;
   document.getElementById('modal-text').textContent = p.text[lang];
@@ -4077,44 +4152,52 @@ btnAnimEl.addEventListener('click', toggleModalAnim);
 /* ---- 附近信息点检测 ---- */
 const promptEl=document.getElementById('prompt');
 const promptText=document.getElementById('prompt-text');
-let nearInfo=-1, nearNpc=-1, nearCM=-1, nearKiosk=-1, nearPillar=-1, nearResetCM=false;
+let nearInfo=-1, nearNpc=-1, nearCM=-1, nearKiosk=-1, nearPillar=-1, nearResetCM=false, nearLab=-1;
 function checkInfoProximity(){
-  nearInfo=-1; nearNpc=-1; nearCM=-1; nearKiosk=-1; nearPillar=-1; nearResetCM=false;
+  nearInfo=-1; nearNpc=-1; nearCM=-1; nearKiosk=-1; nearPillar=-1; nearResetCM=false; nearLab=-1;
   let best=3.8;
   INFO_POINTS.forEach((p,i)=>{
     const d=Math.hypot(p.x+0.5-player.pos.x, p.y-player.pos.y, p.z+0.5-player.pos.z);
     if(d<best){ best=d; nearInfo=i; }
   });
+  let bestN=4.0;
   if(nearInfo<0){
-    let bestN=4.0;
     NPCS.forEach((n,i)=>{
       const g=npcObjs[i].group.position;   // 用实时位置（NPC 会走动）
       const d=Math.hypot(g.x-player.pos.x, n.y-player.pos.y, g.z-player.pos.z);
       if(d<bestN){ bestN=d; nearNpc=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0){
+  if(nearInfo<0 && nearCM<0){                    // 学习实验室终端：和 NPC 比距离，谁更近就选谁（讲师常在过道上走动）
+    let bestL=3.2;
+    LAB_STATIONS.forEach((s,i)=>{
+      const d=Math.hypot(s.x+0.5-player.pos.x, s.floorY-player.pos.y, s.z+0.5-player.pos.z);
+      if(d<bestL){ bestL=d; nearLab=i; }
+    });
+    if(nearLab>=0 && nearNpc>=0){ if(bestL<=bestN) nearNpc=-1; else nearLab=-1; }
+  }
+  if(nearInfo<0 && nearNpc<0 && nearLab<0){
     let bestC=3.2;
     CM_TERMINALS.forEach((s,i)=>{
       const d=Math.hypot(s.x+0.5-player.pos.x, s.floorY-player.pos.y, s.z+0.5-player.pos.z);
       if(d<bestC){ bestC=d; nearCM=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0){
     let bestK=3.2;
     DIPLOMA_KIOSKS.forEach((k,i)=>{
       const d=Math.hypot(k.x+0.5-player.pos.x, k.floorY-player.pos.y, k.z+0.5-player.pos.z);
       if(d<bestK){ bestK=d; nearKiosk=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearKiosk<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0 && nearKiosk<0){
     let bestP=3.2;
     IACTG_PILLARS.forEach((p,i)=>{
       const d=Math.hypot(p.x+0.5-player.pos.x, p.floorY-player.pos.y, p.z+0.5-player.pos.z);
       if(d<bestP){ bestP=d; nearPillar=i; }
     });
   }
-  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearKiosk<0 && nearPillar<0){
+  if(nearInfo<0 && nearNpc<0 && nearCM<0 && nearLab<0 && nearKiosk<0 && nearPillar<0){
     const r=CM_RESET_TERMINAL;
     const d=Math.hypot(r.x+0.5-player.pos.x, r.floorY-player.pos.y, r.z+0.5-player.pos.z);
     if(d<3.2) nearResetCM=true;
@@ -4133,6 +4216,10 @@ function checkInfoProximity(){
     const {done,total} = cmChapterProgress(ch);
     promptText.textContent = ' 💻 ' + ch.title[lang] + (done===total ? t('promptCMRedo') : t('promptCMStart'));
     promptEl.style.display='block';
+  }else if(nearLab>=0){
+    const lab = labById(LAB_STATIONS[nearLab].id), pr = svc.academy.progress(lab.id);
+    promptText.textContent = ' ' + lab.icon + ' ' + lab.title[lang] + ' (' + pr.done + '/' + pr.total + ')' + (lang==='zh'?' — 按 E 进入':lang==='ms'?' — tekan E untuk masuk':' — press E to enter');
+    promptEl.style.display='block';
   }else if(nearKiosk>=0){
     promptText.textContent = ' ' + DIPLOMA_KIOSKS[nearKiosk].title[lang] + t('promptLearn');
     promptEl.style.display='block';
@@ -4150,6 +4237,9 @@ function checkInfoProximity(){
 ================================================================ */
 let net = { mode:'solo', peer:null, conns:new Map(), hostConn:null, myId:null, code:null };
 let netNames = new Map();          // peerId -> 玩家名
+let netLooks = new Map();          // peerId -> 外观（衣服 / 肤色 / 发色 / 发型）
+const DEFAULT_LOOK = { shirt:0x0074ba, skin:0xf0c8a0, hair:0x4a3220, style:'m' };
+const myLook = () => ({ ...svc.save.data.appearance });
 const remotes = new Map();         // peerId -> 远程玩家形象
 const remoteCM = new Map();        // peerId -> { score, doneCount } 其他玩家的 DataMine 进度（黑板用）
 let posTimer = null, hostRetries = 0;
@@ -4189,7 +4279,7 @@ function leaveNet(){
   clearInterval(posTimer); posTimer=null;
   if(net.peer){ try{ net.peer.destroy(); }catch(e){} }
   for(const id of [...remotes.keys()]) dropRemote(id);
-  netNames = new Map();
+  netNames = new Map(); netLooks = new Map();
   remoteCM.clear();
   net = { mode:'solo', peer:null, conns:new Map(), hostConn:null, myId:null, code:null };
   updateCMBoard();
@@ -4221,6 +4311,10 @@ function applyNetSet(d){
   recordEdit(d.x,d.y,d.z,d.b);
   markDirty(d.x,d.z); flushDirty();
 }
+function netSendLook(){
+  if(net.mode==='host'){ netLooks.set(net.myId, myLook()); broadcast({t:'look', id:net.myId, look:myLook()}); }
+  else if(net.mode==='guest' && net.hostConn && net.hostConn.open) net.hostConn.send({t:'look', look:myLook()});
+}
 function startPosLoop(){
   clearInterval(posTimer);
   posTimer = setInterval(()=>{
@@ -4238,7 +4332,7 @@ function hostRoom(){
   setMpStatus(t('mpCreating'));
   const peer = new Peer(peerIdFor(code), PEER_OPTS);
   net = { mode:'host', peer, conns:new Map(), hostConn:null, myId:peerIdFor(code), code };
-  netNames.set(net.myId, myName());
+  netNames.set(net.myId, myName()); netLooks.set(net.myId, myLook());
   peer.on('open', ()=>{
     hostRetries = 0;
     setMpStatus(t('mpCreated', { code }));
@@ -4247,7 +4341,7 @@ function hostRoom(){
   peer.on('connection', conn=>{
     conn.on('open', ()=>{
       net.conns.set(conn.peer, conn);
-      conn.send({t:'init', edits:[...edits], names:[...netNames], hostId:net.myId,
+      conn.send({t:'init', edits:[...edits], names:[...netNames], looks:[...netLooks], hostId:net.myId,
         cmScores:[[net.myId,{score:cmScore,doneCount:cmDone.size}], ...remoteCM] });
     });
     conn.on('data', d=>onHostData(conn,d));
@@ -4273,14 +4367,17 @@ function onHostData(conn, d){
   if(!d || typeof d!=='object') return;
   if(d.t==='hi'){
     d.name = cleanName(d.name);
-    netNames.set(conn.peer, d.name);
-    broadcast({t:'join', id:conn.peer, name:d.name}, conn.peer);
+    netNames.set(conn.peer, d.name); netLooks.set(conn.peer, sanitizeLook(d.look, DEFAULT_LOOK));
+    broadcast({t:'join', id:conn.peer, name:d.name, look:netLooks.get(conn.peer)}, conn.peer);
     toast(t('joinToastHost', { name:d.name, c:net.conns.size+1 }));
   }else if(d.t==='pos'){
     if(!validPos(d)) return;
     updateRemote(conn.peer, d);
     d.id = conn.peer;
     broadcast(d, conn.peer);
+  }else if(d.t==='look'){
+    netLooks.set(conn.peer, sanitizeLook(d.look, DEFAULT_LOOK)); dropRemote(conn.peer);
+    broadcast({t:'look', id:conn.peer, look:netLooks.get(conn.peer)}, conn.peer);
   }else if(d.t==='set'){
     applyNetSet(d);
     broadcast(d, conn.peer);
@@ -4304,7 +4401,7 @@ function joinRoom(code){
     net.myId = id;
     const conn = peer.connect(peerIdFor(code), { reliable:true });
     net.hostConn = conn;
-    conn.on('open', ()=>conn.send({t:'hi', name:myName()}));
+    conn.on('open', ()=>conn.send({t:'hi', name:myName(), look:myLook()}));
     conn.on('data', d=>onGuestData(d));
     const bye = ()=>{
       if(net.mode!=='guest') return;
@@ -4325,22 +4422,25 @@ function onGuestData(d){
   if(d.t==='init'){
     edits = new Map(d.edits);
     netNames = new Map(d.names);
+    netLooks = new Map((Array.isArray(d.looks)?d.looks:[]).map(([id,l])=>[id, sanitizeLook(l, DEFAULT_LOOK)]));
     remoteCM.clear();
     (d.cmScores||[]).forEach(([id,v])=>{ if(id!==net.myId) remoteCM.set(id, v); });
-    generate(); markAllDirty(); flushDirty(); buildCarMeshes();
+    generate(); markAllDirty(); flushDirty(); buildCarMeshes(); rebuildVegetation();
     setMpStatus(t('mpJoined', { code:net.code }));
     startPosLoop();
     toast(t('joinedWorld', { name:netNames.get(d.hostId)||t('playerDefault') }));
     updateCMBoard();
   }else if(d.t==='pos'){
     if(d.id!==net.myId && validPos(d)) updateRemote(d.id, d);
+  }else if(d.t==='look'){
+    if(typeof d.id==='string' && d.id!==net.myId){ netLooks.set(d.id, sanitizeLook(d.look, DEFAULT_LOOK)); dropRemote(d.id); }
   }else if(d.t==='set'){
     applyNetSet(d);
   }else if(d.t==='cm'){
     if(d.id!==net.myId){ remoteCM.set(d.id, cleanCM(d)); updateCMBoard(); }
   }else if(d.t==='join'){
     d.name = cleanName(d.name);
-    netNames.set(d.id, d.name);
+    netNames.set(d.id, d.name); netLooks.set(d.id, sanitizeLook(d.look, DEFAULT_LOOK));
     toast(t('joinToast', { name:d.name }));
   }else if(d.t==='leave'){
     const n = netNames.get(d.id)||t('playerDefault');
@@ -4369,27 +4469,29 @@ function colorFromName(n){
 /* Minecraft 风格小人：像素表情脸 + 独立双手双脚（可摆动）
    style: 'm' 男生（默认） | 'f' 女生（长发+睫毛） | 'hijab' 头巾马来女生（tudung+长裙） */
 const FACE_TEX = {};
-function faceTexture(expr, style, scarfHex){
-  const key = expr+'|'+(style||'m')+'|'+(scarfHex||0);
+const cssHex = n => '#'+(n>>>0).toString(16).padStart(6,'0');
+function faceTexture(expr, style, scarfHex, skinHex=0xf0c8a0, hairHex=0x4a3220){
+  const key = expr+'|'+(style||'m')+'|'+(scarfHex||0)+'|'+skinHex+'|'+hairHex;
   if(FACE_TEX[key]) return FACE_TEX[key];
+  const SKIN=cssHex(skinHex), HAIR=cssHex(hairHex);
   const c=document.createElement('canvas'); c.width=c.height=32;
   const g=c.getContext('2d');
-  g.fillStyle='#f0c8a0'; g.fillRect(0,0,32,32);          // 皮肤
+  g.fillStyle=SKIN; g.fillRect(0,0,32,32);          // 皮肤
   if(style==='hijab'){
     // 头巾包住整个头，只露出脸
     g.fillStyle='#'+(scarfHex||0x1b9aaa).toString(16).padStart(6,'0');
     g.fillRect(0,0,32,32);
-    g.fillStyle='#f0c8a0'; g.fillRect(5,7,22,23);
+    g.fillStyle=SKIN; g.fillRect(5,7,22,23);
   }else if(style==='f'){
-    g.fillStyle='#4a3220';
+    g.fillStyle=HAIR;
     g.fillRect(0,0,32,7);                                // 刘海
     g.fillRect(0,7,4,25); g.fillRect(28,7,4,25);         // 长发框脸
   }else{
-    g.fillStyle='#4a3220';
+    g.fillStyle=HAIR;
     g.fillRect(0,0,32,7);                                // 刘海
     g.fillRect(0,7,3,4); g.fillRect(29,7,3,4);           // 鬓角
   }
-  g.fillStyle='#4a3220'; g.fillRect(7,10,6,2); g.fillRect(19,10,6,2);   // 眉毛
+  g.fillStyle=HAIR; g.fillRect(7,10,6,2); g.fillRect(19,10,6,2);   // 眉毛
   if(style==='f'||style==='hijab'){                                      // 睫毛
     g.fillRect(6,12,7,1); g.fillRect(19,12,7,1);
   }
@@ -4410,79 +4512,89 @@ function faceTexture(expr, style, scarfHex){
   t.colorSpace=THREE.SRGBColorSpace;
   FACE_TEX[key]=t; return t;
 }
-function createAvatar(name, colorHex, expr, style, tieHex){
+/* 角色用的几何体与材质全部共享（22 个 NPC + 玩家共用同一批方块几何体 / 颜色材质），名牌贴图每人一张 */
+const _boxGeos = new Map(), _colMats = new Map();
+function boxGeo(w,h,d){ const k=w+'|'+h+'|'+d; let g=_boxGeos.get(k); if(!g){ g=new THREE.BoxGeometry(w,h,d); _boxGeos.set(k,g); } return g; }
+function colMat(hex){ let m=_colMats.get(hex); if(!m){ m=new THREE.MeshBasicMaterial({color:hex}); _colMats.set(hex,m); } return m; }
+function createAvatar(name, colorHex, expr, style, tieHex, look){
   style = style||'m';
+  const skinHex = look?.skin ?? 0xf0c8a0, hairHex = look?.hair ?? 0x4a3220;
   const group = new THREE.Group();
   const shirtHex = colorHex!==undefined ? colorHex : colorFromName(name).getHex();
-  const skin  = new THREE.MeshBasicMaterial({color:0xf0c8a0});
-  const hair  = new THREE.MeshBasicMaterial({color:0x4a3220});
-  const shirt = new THREE.MeshBasicMaterial({color:new THREE.Color(shirtHex)});
-  const pants = new THREE.MeshBasicMaterial({color:0x3a4a6a});
-  const face  = new THREE.MeshBasicMaterial({map:faceTexture(expr||'smile', style, style==='hijab'?shirtHex:0)});
+  const skin  = colMat(skinHex);
+  const hair  = colMat(hairHex);
+  const shirt = colMat(shirtHex);
+  const pants = colMat(0x3a4a6a);
+  const face  = new THREE.MeshBasicMaterial({map:faceTexture(expr||'smile', style, style==='hijab'?shirtHex:0, skinHex, hairHex)});
   // 头：正面表情贴图；男女=头发，头巾=衫色包头（朝向 -z）
   const capMat = style==='hijab' ? shirt : hair;
   const sideMat = style==='hijab' ? shirt : (style==='f' ? hair : skin);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5),
+  const head = new THREE.Mesh(boxGeo(0.5,0.5,0.5),
     [sideMat,sideMat,capMat,style==='hijab'?shirt:skin,capMat,face]);
   head.position.y = 1.55;
   if(style==='f'){                                        // 披肩长发
-    const backHair=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.58,0.12), hair);
+    const backHair=new THREE.Mesh(boxGeo(0.52,0.58,0.12), hair);
     backHair.position.set(0,-0.12,0.24);
     head.add(backHair);
   }
   if(style==='hijab'){                                    // 头巾垂布
-    const drape=new THREE.Mesh(new THREE.BoxGeometry(0.54,0.34,0.14), shirt);
+    const drape=new THREE.Mesh(boxGeo(0.54,0.34,0.14), shirt);
     drape.position.set(0,-0.22,0.23);
     head.add(drape);
   }
   // 躯干
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.6,0.26), shirt);
+  const body = new THREE.Mesh(boxGeo(0.5,0.6,0.26), shirt);
   body.position.y = 1.0;
   if(tieHex!==undefined){                                  // 西装：白衬衫领 + 领带
-    const collar=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.14,0.28),
-      new THREE.MeshBasicMaterial({color:0xf5f5f5}));
+    const collar=new THREE.Mesh(boxGeo(0.3,0.14,0.28),
+      colMat(0xf5f5f5));
     collar.position.set(0,0.26,0); body.add(collar);
-    const tie=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.42,0.03),
-      new THREE.MeshBasicMaterial({color:tieHex}));
+    const tie=new THREE.Mesh(boxGeo(0.12,0.42,0.03),
+      colMat(tieHex));
     tie.position.set(0,0.02,-0.145); body.add(tie);
   }
   // 手臂：肩部为转轴，衫袖 + 肤色手掌
   const mkArm = sx=>{
     const arm=new THREE.Group(); arm.position.set(sx,1.26,0);
-    const up=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.42,0.24), shirt); up.position.y=-0.21;
-    const hand=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.24), skin); hand.position.y=-0.52;
+    const up=new THREE.Mesh(boxGeo(0.2,0.42,0.24), shirt); up.position.y=-0.21;
+    const hand=new THREE.Mesh(boxGeo(0.2,0.2,0.24), skin); hand.position.y=-0.52;
     arm.add(up,hand); return arm;
   };
   const armL=mkArm(-0.36), armR=mkArm(0.36);
   // 双腿：髋部为转轴
   const mkLeg = sx=>{
     const leg=new THREE.Group(); leg.position.set(sx,0.7,0);
-    const m=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.7,0.24), pants); m.position.y=-0.35;
+    const m=new THREE.Mesh(boxGeo(0.22,0.7,0.24), pants); m.position.y=-0.35;
     leg.add(m); return leg;
   };
   const legL=mkLeg(-0.13), legR=mkLeg(0.13);
   if(style==='hijab'){                                    // 长裙
-    const skirt=new THREE.Mesh(new THREE.BoxGeometry(0.56,0.38,0.32), shirt);
+    const skirt=new THREE.Mesh(boxGeo(0.56,0.38,0.32), shirt);
     skirt.position.y = 0.62;
     group.add(skirt);
   }
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map:nameTagTexture(name), depthTest:false}));
   tag.scale.set(1.7,0.42,1); tag.position.y = 2.2;
-  group.add(head, body, armL, armR, legL, legR, tag);
-  return { group, head, armL, armR, legL, legR, target:null, phase:0 };
+  group.add(head, body, armL, armR, legL, legR, tag, createBlobShadow());
+  return { group, head, body, armL, armR, legL, legR, tag, target:null, phase:0 };
 }
 function updateRemote(id, d){
   let r = remotes.get(id);
   if(!r){
-    r = createAvatar(netNames.get(id)||t('playerDefault'));
+    const look = netLooks.get(id) || DEFAULT_LOOK;
+    r = createAvatar(netNames.get(id)||t('playerDefault'), look.shirt, undefined, look.style, undefined, look);
     r.group.position.set(d.x, d.y, d.z);
     remotes.set(id, r); scene.add(r.group);
   }
   r.target = d;
 }
+function disposeAvatar(r){                         // 几何体和颜色材质是共享的，只需释放这个角色独有的名牌贴图
+  scene.remove(r.group);
+  if(r.tag){ r.tag.material.map?.dispose(); r.tag.material.dispose(); }
+}
 function dropRemote(id){
   const r = remotes.get(id);
-  if(r){ scene.remove(r.group); remotes.delete(id); }
+  if(r){ disposeAvatar(r); remotes.delete(id); }
 }
 function animateRemotes(dt){
   const k = Math.min(1, dt*10);
@@ -4496,9 +4608,7 @@ function animateRemotes(dt){
     // 行走时手脚交替摆动
     const sp = Math.hypot(r.group.position.x-ox, r.group.position.z-oz)/Math.max(dt,1e-4);
     r.phase += Math.min(sp,6)*dt*4;
-    const sw = Math.sin(r.phase)*Math.min(sp/3,1)*0.6;
-    r.armL.rotation.x= sw; r.armR.rotation.x=-sw;
-    r.legL.rotation.x=-sw; r.legR.rotation.x= sw;
+    if(sp>0.4) poseWalk(r, r.phase, Math.min(sp/3,1)*1.1); else poseIdle(r, elapsed, r.phase);
   }
 }
 
@@ -4671,6 +4781,7 @@ function npcTurn(o, ty, k){
   const dy = ((ty - o.group.rotation.y + Math.PI*3)%(Math.PI*2)) - Math.PI;
   o.group.rotation.y += dy*Math.min(1,k);
 }
+let talkingNpc = -1, talkClock = 0;           // 正在和玩家对话的 NPC（用于挥手 / 点头动画）
 function animateNpcs(dt){
   npcObjs.forEach((o,i)=>{
     const g = o.group.position;
@@ -4706,14 +4817,13 @@ function animateNpcs(dt){
       }
     }
     if(moving){                              // 行走：手脚交替摆动
-      o.phase += dt*7;
-      const sw = Math.sin(o.phase)*0.55;
-      o.armL.rotation.x =  sw; o.armR.rotation.x = -sw;
-      o.legL.rotation.x = -sw; o.legR.rotation.x =  sw;
-    }else{                                   // 待机：手臂轻摆
-      const s = Math.sin(elapsed*1.4+i*1.7)*0.08;
-      o.armL.rotation.x =  s; o.armR.rotation.x = -s;
-      o.legL.rotation.x =  0; o.legR.rotation.x =  0;
+      o.phase += dt*7; poseWalk(o, o.phase);
+    }else if(i===talkingNpc){                // 对话中：先挥手打招呼，再点头比划
+      talkClock += dt;
+      poseIdle(o, elapsed, i);
+      if(talkClock<1.5) poseWave(o, talkClock); else poseTalk(o, talkClock, i);
+    }else{                                   // 待机：呼吸、转头张望、手臂轻摆
+      poseIdle(o, elapsed, i);
     }
   });
 }
@@ -4722,6 +4832,9 @@ function openNpc(i){
   if(n.name==='Game Master') markGmMet();
   else if(!gmMet){ toast(t('gmLockedMsg')); blip(220,0.1); return; }
   if(n.name==='???') markEggFound();
+  svc.report('npc:talk', n.name, { label:n.name });
+  talkingNpc = i; talkClock = 0;
+  if(n.name==='???') svc.report('secret:found', 'egg', {});
   document.getElementById('modal-title').textContent = '💬 ' + n.name;
   document.getElementById('modal-en').textContent = n.role[lang];
   document.getElementById('modal-text').textContent = n.dialog[lang];
@@ -4735,8 +4848,25 @@ function openNpc(i){
   btnPlayBasketEl.textContent = t('basketPlayBtn');
   btnPlayDefectEl.style.display = (n.name==='Priya') ? 'inline-block' : 'none';
   btnPlayDefectEl.textContent = t('defectPlayBtn');
+  showQuestOffer(n.name);
   blip(520,0.1);
 }
+/* NPC 任务：角色手里有你能接的任务时，对话框里出现「接受」按钮 */
+const btnQuestEl = document.getElementById('btn-quest');
+function showQuestOffer(npcName){
+  const v = svc.offerFor(npcName);
+  if(!v){ btnQuestEl.style.display='none'; btnQuestEl._qid=null; return; }
+  btnQuestEl._qid = v.id;
+  btnQuestEl.textContent = '📜 ' + v.def.title[lang] + ' — ' + (lang==='zh'?'接受':lang==='ms'?'Terima':'Accept');
+  btnQuestEl.style.display = 'inline-block';
+  if(document.pointerLockElement) document.exitPointerLock();   // 释放鼠标，才能点「接受」（关闭对话后会自动重新锁定）
+}
+btnQuestEl.addEventListener('click', ()=>{
+  if(!btnQuestEl._qid) return;
+  svc.quests.accept(btnQuestEl._qid);
+  btnQuestEl.style.display='none'; btnQuestEl._qid=null;
+  blip(660,0.12);
+});
 
 /* ---- 罚球投篮小游戏（找 Aina 触发）---- */
 const basketModalEl = document.getElementById('basket-modal');
@@ -4822,6 +4952,7 @@ function basketShoot(){
     bgFinished = true;
     const key = bgScore===BG_ROUNDS ? 'basketResultPerfect' : bgScore>=3 ? 'basketResultGreat' : bgScore>=1 ? 'basketResultOk' : 'basketResultBad';
     setTimeout(()=>{ feedbackEl.textContent = t(key,{score:bgScore}); basketShootBtn.textContent = t('basketPlayAgain'); }, 700);
+    if(bgScore>=3) svc.report('minigame:win', 'basketball', { game:'basketball', label:'basketball' });
   }else{
     setTimeout(()=>{ bgLocked=false; bgT=0; }, 900);
   }
@@ -4833,7 +4964,8 @@ function closeBasketGame(){
   bgRaf = null;
   resumeAfterModal();
 }
-function closeActiveModal(){                      // E/Esc/Enter 关闭当前弹窗——弹窗互斥，按打开优先级判断该关哪一个
+function closeActiveModal(code){                      // E/Esc/Enter 关闭当前弹窗——弹窗互斥，按打开优先级判断该关哪一个
+  if(svc.closeTopPanel(code)) return;                       // 任务日志等新面板优先
   if(!endgameEl.classList.contains('hidden')) return;   // 限时挑战结算画面只能靠「再试一次」按钮关闭
   if(!basketModalEl.classList.contains('hidden')) closeBasketGame();
   else if(!defectModalEl.classList.contains('hidden')) closeDefectGame();
@@ -4933,6 +5065,7 @@ function finishDefectGame(){
   defectActionBtn.textContent = t('defectAgain');
   defectActionBtn.style.display = 'inline-block';
   blip(dgCaught>=4 ? 880 : 440, 0.15);
+  if(dgCaught>=4) svc.report('minigame:win', 'defect', { game:'defect', label:'defect' });
 }
 defectCanvas.addEventListener('click', e=>{
   if(dgFinished) return;
@@ -5003,6 +5136,7 @@ function answerCM(i){
     if(bi===q.correct) b.classList.add('right');
     else if(bi===i) b.classList.add('picked-wrong');
   });
+  if(correct) svc.report('dm:correct', q.id, { label:q.id });
   if(correct && !cmDone.has(q.id)){
     cmDone.add(q.id); cmScore += q.points; saveCM(); refreshQuests(); updateCMBoard(); netSendCMScore();
     blip(880,0.12);
@@ -5312,7 +5446,7 @@ document.getElementById('btn-reset').addEventListener('click',()=>{
   if(!confirm(t('confirmReset'))) return;
   edits.clear();
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  generate(); markAllDirty(); flushDirty(); buildCarMeshes();
+  generate(); markAllDirty(); flushDirty(); buildCarMeshes(); rebuildVegetation();
   if(net.mode==='host') broadcast({t:'init', edits:[], names:[...netNames], hostId:net.myId,
     cmScores:[[net.myId,{score:cmScore,doneCount:cmDone.size}], ...remoteCM] });
   toast(t('resetDone'));
@@ -5332,16 +5466,17 @@ document.addEventListener('mousemove',e=>{
 document.addEventListener('keydown',e=>{
   if(e.code==='KeyE'){
     if(e.repeat) return;     // 按住 E 会连续触发，弹窗会反复开关
-    if(modalOpen){ closeActiveModal(); return; }
+    if(modalOpen){ closeActiveModal('KeyE'); return; }
     if(playing() && nearInfo>=0){ openInfo(nearInfo); return; }
     if(playing() && nearNpc>=0){ openNpc(nearNpc); return; }
     if(playing() && nearCM>=0){ openDataMine(nearCM); return; }
+    if(playing() && nearLab>=0){ svc.openLab(LAB_STATIONS[nearLab].id); return; }
     if(playing() && nearKiosk>=0){ openDiplomaKiosk(nearKiosk); return; }
     if(playing() && nearPillar>=0){ openIactgPillar(nearPillar); return; }
     if(playing() && nearResetCM){ resetDataMineScore(); return; }
   }
   if(modalOpen && (e.code==='Escape'||e.code==='Enter')){
-    closeActiveModal(); return;
+    closeActiveModal(e.code); return;
   }
   if(!locked) return;
   keys.add(e.code);
@@ -5349,10 +5484,8 @@ document.addEventListener('keydown',e=>{
     player.fly=!player.fly; player.vel.y=0;
     toast(player.fly ? t('flyOn') : t('flyOff'));
   }
-  if(e.code==='KeyQ'){
-    const q=document.getElementById('quests');
-    q.style.display = q.style.display==='block'?'none':'block';
-  }
+  if(e.code==='KeyQ' || e.code==='KeyJ'){ svc.toggleJournal(); }
+  if(e.code==='KeyI'){ svc.toggleInventory(); }
   if(e.code==='KeyM'){ muted=!muted; setAmbienceMuted(muted); updateMusicPlayback(); toast(muted ? t('sndOff') : t('sndOn')); }
   if(e.code==='KeyP'){ togglePhotoMode(); }
   if(e.code==='Enter' && photoMode){ capturePending=true; }
@@ -5363,6 +5496,10 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space') e.preventDefault();
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
+document.addEventListener('keydown',e=>{            // J / Q 在日志打开时（鼠标已解锁）也要能关闭
+  if((e.code==='KeyJ'||e.code==='KeyQ') && svc && svc.isPanelOpen() && !e.repeat) svc.toggleJournal(false);
+  if(e.code==='KeyI' && svc && svc.inventoryUI.open && !e.repeat) svc.toggleInventory(false);
+});
 addEventListener('blur',()=>keys.clear());   // 切走窗口时收不到 keyup，否则角色会一直自动前进
 document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElement) keys.clear(); });
 addEventListener('wheel',e=>{
@@ -5380,6 +5517,7 @@ function doBreak(){
   const infoIdx = INFO_POINTS.findIndex(p=>p.x===hit.x&&p.y===hit.y&&p.z===hit.z);
   if(infoIdx>=0){ openInfo(infoIdx); return; }
   if(hit.block===B.INFO){ toast(t('infoNoBreak')); return; }
+  hand.punch();
   set(hit.x,hit.y,hit.z,B.AIR);
   recordEdit(hit.x,hit.y,hit.z,B.AIR);
   markDirty(hit.x,hit.z); flushDirty();
@@ -5400,6 +5538,7 @@ function doPlace(){
                   tz+1>p.z-player.W && tz<p.z+player.W &&
                   ty+1>p.y && ty<p.y+player.H;
   if(overlap) return;
+  hand.punch();
   set(tx,ty,tz,HOT[hotSel]);
   recordEdit(tx,ty,tz,HOT[hotSel]);
   markDirty(tx,tz); flushDirty();
@@ -5444,6 +5583,7 @@ function applyLang(){
   put('btn-join', t('btnJoin'));
   if(!mpDirty) mpStatus.innerHTML = t('mpHint');
   put('ov-credit', t('credit'));
+  if(svc) svc.refreshLang();
   put('quests-title', t('questsTitle'));
   put('btn-close', t('btnClose'));
   put('music-toggle-lbl', t('musicToggle'));
@@ -5459,6 +5599,7 @@ function applyLang(){
   updateCMBoard();
   refreshDiplomaKioskTags();
   refreshCMTerminalTags();
+  refreshLabTags();
   refreshQuests();
   buildHotbar();
   document.querySelectorAll('.lang-btn').forEach(b=>
@@ -5478,6 +5619,13 @@ generate();
 markAllDirty();
 flushDirty();
 buildCarMeshes();
+env.buildClouds(); env.buildStars();
+function rebuildVegetation(){                      // 世界重新生成（重置 / 联机进房）后，草丛和花要按新地形重新撒
+  env.clearVegetation();
+  env.buildVegetation({ minX:WORLD.minX+1, maxX:WORLD.maxX-1, minZ:WORLD.minZ+1, maxZ:WORLD.maxZ-1,
+    isFree:(x,z)=> get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR && get(x,5,z)===B.AIR && !carCells.has(x+','+z) });
+}
+rebuildVegetation();
 buildCMBoard();
 buildDiplomaKiosks();
 buildIactgLabels();
@@ -5585,9 +5733,11 @@ const skyMat = new THREE.ShaderMaterial({
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(300,24,12), skyMat);
 skyDome.renderOrder = -1; skyDome.frustumCulled = false;
 scene.add(skyDome);
+let nightFactor = 0;
 function updateDayNight(t){
   const phase = (t % DAYNIGHT_CYCLE) / DAYNIGHT_CYCLE;
   const night = (1 - Math.cos(phase*Math.PI*2)) / 2; // 0=正午 1=午夜
+  nightFactor = night;
   scene.background.copy(DAY_SKY).lerp(NIGHT_SKY, night);
   scene.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG, night);
   const dusk = Math.max(0, 1 - Math.abs(night-0.5)*4) * 0.55;   // night≈0.5 时最强
@@ -5623,6 +5773,7 @@ function capturePhoto(){
 document.getElementById('photo-capture-btn').addEventListener('click', ()=>{ capturePending=true; });
 document.getElementById('photo-exit-btn').addEventListener('click', togglePhotoMode);
 
+let locTick = 0;
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.05);
@@ -5650,14 +5801,15 @@ function animate(){
     lastTickSec = null;
   }
   if(!gameEnded && !adMode) checkInfoProximity();
+  locTick -= dt;                                   // 位置区域检测每 0.25 秒一次（任务「参观地点」、进入提示）
+  if(locTick<=0){ locTick=0.25; if(playing() && !adMode) svc.tickLocation(player.pos.x, player.pos.y, player.pos.z); }
   animateRemotes(dt);
   animateNpcs(dt);
   updateDayNight(elapsed); skyDome.position.copy(camera.position);
   animateOnsenSteam(dt);
-  for(const c of clouds){
-    c.position.x += dt*1.4;
-    if(c.position.x>165) c.position.x=-165;
-  }
+  uTime.value = elapsed;
+  env.update(dt, elapsed, nightFactor, camera);
+  hand.update(dt, Math.hypot(player.vel.x, player.vel.z), playing() && !modalOpen && !photoMode && !adMode);
   drawMinimap();
   drawCompass();
   const chipMp=document.getElementById('chip-mp');
@@ -5747,11 +5899,13 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
                   ()=>clearInterval(mineTimer));
   bind('tb-place',()=>doPlace());
   bind('tb-photo',()=>togglePhotoMode());
+  bind('tb-quest',()=>svc.toggleJournal());
   bind('tb-act',  ()=>{
     if(modalOpen){ closeActiveModal(); }
     else if(nearInfo>=0) openInfo(nearInfo);
     else if(nearNpc>=0) openNpc(nearNpc);
     else if(nearCM>=0) openDataMine(nearCM);
+    else if(nearLab>=0) svc.openLab(LAB_STATIONS[nearLab].id);
     else if(nearKiosk>=0) openDiplomaKiosk(nearKiosk);
     else if(nearPillar>=0) openIactgPillar(nearPillar);
     else if(nearResetCM) resetDataMineScore();
@@ -5766,7 +5920,7 @@ if(IS_TOUCH && !matchMedia('(pointer:fine)').matches){
 
 // 调试/自动化测试钩子
 window.__test = {
-  player, camera, overlay: overlayEl,
+  player, camera, overlay: overlayEl, svc:()=>svc, nearLab:()=>nearLab, labStations:()=>LAB_STATIONS.map(s=>({id:s.id,x:s.x,z:s.z,floorY:s.floorY})), renderInfo:()=>({ calls:renderer.info.render.calls, tris:renderer.info.render.triangles, geometries:renderer.info.memory.geometries, textures:renderer.info.memory.textures, programs:renderer.info.programs.length }), sceneCount:()=>{ let n=0; scene.traverse(()=>n++); return n; },
   hostRoom, joinRoom, get,
   lockscreen: lockscreenEl,
   isLocked: ()=>!lockscreenEl.classList.contains('hidden'),

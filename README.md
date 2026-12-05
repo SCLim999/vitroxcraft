@@ -247,6 +247,14 @@ press `E` near anything interactive.
 - **Touch controls**: fully playable on mobile/tablet with an on-screen joystick
   and action buttons.
 
+## Phase 1 upgrade (quests · Computing Academy · inventory)
+
+- **Quests** (`J`/`Q`): main, side, daily, exploration, NPC and learning quests defined in `src/config/QuestConfig.js`; XP, coins, levels and achievements share one profile.
+- **Computing Learning Academy**: five lab terminals in Computer Room 2 (Programming, Database, Networking, AI, Cybersecurity), 84 questions in English / Bahasa Malaysia / 中文.
+- **Backpack** (`I`): choose hotbar blocks, change your look (coins unlock extra colours), see your stats.
+- **Run it over http**: the game now loads ES modules from `src/`, so it works on GitHub Pages or `python3 -m http.server`, but not by double-clicking `index.html` (`file://`).
+- Architecture, perf numbers and tests: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Screenshots: `docs/screenshots/`.
+
 ## Full guide
 
 [`MANUAL.md`](MANUAL.md) (Chinese) covers every system in detail — controls,
