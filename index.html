@@ -401,7 +401,7 @@
 
 <div id="crosshair"></div>
 <div id="pos"></div>
-<canvas id="minimap" width="180" height="72"></canvas>
+<canvas id="minimap" width="180" height="156"></canvas>
 <canvas id="compass" width="300" height="32"></canvas>
 <div id="chip"><span id="chip-main"></span><span id="chip-cm"></span><span id="chip-timer"></span><span id="chip-mp"></span></div>
 <div id="prompt"><kbd>E</kbd><span id="prompt-text"></span></div>
@@ -1137,7 +1137,10 @@ function noisy(ox,oy,r,g,b,v,rand,alpha){
 /* ================================================================
    体素世界数据
 ================================================================ */
-const WORLD = { minX:-108, maxX:215, minZ:-64, maxZ:64, sizeY:40 };
+// 世界向北扩展（minZ -64 → -216）：按卫星图，Campus 3.0 工地在 Campus 2.0 北侧、E28 高速公路之间；原有建筑坐标一律不变
+const WORLD = { minX:-108, maxX:215, minZ:-216, maxZ:64, sizeY:40 };
+const CAMPUS3 = { x0:30, x1:212, z0:-200, z1:-76 };  // Campus 3.0 主园区（含外圈环路）
+let ZOFF = 0;    // 生成 Campus 3.0 时临时设为 -272：园区按本地坐标（z 72–196）编写，整体平移到北侧 z -200 – -76
 const SX = WORLD.maxX-WORLD.minX+1, SZ = WORLD.maxZ-WORLD.minZ+1, SY = WORLD.sizeY;
 const vox = new Uint8Array(SX*SY*SZ);
 
@@ -1145,8 +1148,8 @@ function inBounds(x,y,z){
   return x>=WORLD.minX && x<=WORLD.maxX && z>=WORLD.minZ && z<=WORLD.maxZ && y>=0 && y<SY;
 }
 function idx(x,y,z){ return ((y*SZ)+(z-WORLD.minZ))*SX + (x-WORLD.minX); }
-function get(x,y,z){ return inBounds(x,y,z) ? vox[idx(x,y,z)] : B.AIR; }
-function set(x,y,z,t){ if(inBounds(x,y,z)) vox[idx(x,y,z)] = t; }
+function get(x,y,z){ z+=ZOFF; return inBounds(x,y,z) ? vox[idx(x,y,z)] : B.AIR; }
+function set(x,y,z,t){ z+=ZOFF; if(inBounds(x,y,z)) vox[idx(x,y,z)] = t; }
 /* 车辆与检测设备（Mod 风格网格模型，不占体素；碰撞用虚拟格子） */
 const CARS = [];
 const MACHINES = [];
@@ -1398,11 +1401,11 @@ function placeComputer(x,z,facing,floorY=4,kind=null){
 }
 
 function placeLamp(x,y,z){                // 室内吸顶灯：登记位置，网格与昼夜变化统一在 buildCarMeshes()/updateDayNight() 处理
-  NIGHT_LAMPS.push({ x, y, z });
+  NIGHT_LAMPS.push({ x, y, z:z+ZOFF });
 }
 
 function placeOutdoorLamp(x,y,z){         // 室外灯柱：登记位置，只叠加光晕（灯罩方块本身已经是黄色，不需要额外灯罩网格）
-  OUTDOOR_LAMPS.push({ x, y, z });
+  OUTDOOR_LAMPS.push({ x, y, z:z+ZOFF });
 }
 
 function buildBox(x0,x1,z0,z1,storeys,openings){
@@ -1937,44 +1940,45 @@ function generate(){
     decorateJapaneseGarden(177,25);
   }
 
+  /* ---- 通用建筑工具（6.76 东北楼群与 6.9 Campus 3.0 主园区共用）---- */
+  // 通用体量：inside(x,z) 决定平面形状，邻格在形状之外的格子就是外墙（也包括中庭的内墙）
+  const volume = (x0,x1,z0,z1,inside,storeys,roofFn,avoid)=>{
+    const yTop=3+storeys*4;
+    for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){
+      if(!inside(x,z)) continue;
+      for(let y=4;y<SY;y++) set(x,y,z,B.AIR);
+      set(x,3,z,B.TILE);
+      for(let s=1;s<=storeys;s++) set(x,3+s*4,z,B.WHITE);
+      const edge = !inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
+      if(edge){
+        const pil = (x+z)%6===0;
+        for(let y=4;y<yTop;y++){ const k=(y-4)%4; set(x,y,z,(pil||k===0||k===3)?B.WHITE:B.GLASS); }
+        set(x,yTop,z,B.BLUE); set(x,yTop+1,z,B.WHITE);
+      }else{
+        roofFn(x,z,yTop);
+        if(x%7===0 && z%7===0 && !(avoid && x>=avoid[0]&&x<=avoid[1]&&z>=avoid[2]&&z<=avoid[3]))
+          for(let s=0;s<storeys;s++) placeLamp(x+0.5, 3+s*4+3.3, z+0.5);
+      }
+    }
+  };
+  // 双跑楼梯：每步 1 格高（跳跃高度约 1.3 格），上楼梯口把上一层楼板挖开，一直通到屋顶
+  const stairsZ = (xa,xb,zs,storeys)=>{
+    for(let s=0;s<storeys;s++){
+      const F=3+s*4, lane=(s%2===0)?xa:xb;
+      for(let j=0;j<4;j++){
+        const z=(s%2===0)? zs+j : zs+3-j;
+        set(lane,F+4,z,B.AIR);
+        for(let y=F+1;y<=F+1+j;y++) set(lane,y,z,B.WHITE);
+        if(s===storeys-1) for(let y=F+5;y<=F+6;y++) set(lane,y,z,B.AIR);   // 屋顶口上方不留绿化
+      }
+    }
+  };
+  const doorway = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR); };
+  const plaza = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) set(x,3,z,B.TILE); };
+
   /* ---- 6.76 参照规划鸟瞰图新增的四组建筑（东北侧）：圆环天井塔、三角天窗楼、C 形庭院楼、光伏板楼群 ---- */
   {
     const mr = mulberry32(9090);          // 独立随机源：不影响其余场景的随机序列
-    // 通用体量：inside(x,z) 决定平面形状，邻格在形状之外的格子就是外墙（也包括中庭的内墙）
-    const volume = (x0,x1,z0,z1,inside,storeys,roofFn,avoid)=>{
-      const yTop=3+storeys*4;
-      for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){
-        if(!inside(x,z)) continue;
-        for(let y=4;y<SY;y++) set(x,y,z,B.AIR);
-        set(x,3,z,B.TILE);
-        for(let s=1;s<=storeys;s++) set(x,3+s*4,z,B.WHITE);
-        const edge = !inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
-        if(edge){
-          const pil = (x+z)%6===0;
-          for(let y=4;y<yTop;y++){ const k=(y-4)%4; set(x,y,z,(pil||k===0||k===3)?B.WHITE:B.GLASS); }
-          set(x,yTop,z,B.BLUE); set(x,yTop+1,z,B.WHITE);
-        }else{
-          roofFn(x,z,yTop);
-          if(x%7===0 && z%7===0 && !(avoid && x>=avoid[0]&&x<=avoid[1]&&z>=avoid[2]&&z<=avoid[3]))
-            for(let s=0;s<storeys;s++) placeLamp(x+0.5, 3+s*4+3.3, z+0.5);
-        }
-      }
-    };
-    // 双跑楼梯：每步 1 格高（跳跃高度约 1.3 格），上楼梯口把上一层楼板挖开，一直通到屋顶
-    const stairsZ = (xa,xb,zs,storeys)=>{
-      for(let s=0;s<storeys;s++){
-        const F=3+s*4, lane=(s%2===0)?xa:xb;
-        for(let j=0;j<4;j++){
-          const z=(s%2===0)? zs+j : zs+3-j;
-          set(lane,F+4,z,B.AIR);
-          for(let y=F+1;y<=F+1+j;y++) set(lane,y,z,B.WHITE);
-          if(s===storeys-1) for(let y=F+5;y<=F+6;y++) set(lane,y,z,B.AIR);   // 屋顶口上方不留绿化
-        }
-      }
-    };
-    const doorway = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR); };
-    const plaza = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) set(x,3,z,B.TILE); };
-
     // ① 圆形主楼（参照近景效果图）：首层通透玻璃 + 白色基座环，上部铜木色竖向百叶外立面，
     //    屋顶绿篱女儿墙 + 白色步行环 + 平铺草坪环 + 中央圆形采光天窗，东侧玻璃雨棚接落客环岛
     {
@@ -2098,6 +2102,248 @@ function generate(){
     if(Math.abs(x)<7&&z>20) continue;           // 主入口步道
     if(get(x,3,z)!==B.GRASS) continue;
     placeTree(x,z,rand); planted++;
+  }
+
+  /* ---- 6.9 ViTrox Campus 3.0 主园区（按卫星图位于 Campus 2.0 北侧的新地块，建筑参照规划鸟瞰图与近景效果图）----
+     放在随机种树之后、且只用自己的随机源：Campus 2.0 与东翼的树木、车辆位置完全不变。
+     园区内部按本地坐标 z 72–196 编写，生成时 ZOFF=-272 整体平移到 z -200 – -76（CAMPUS3）。
+     布局：外圈环路；西北包着一栋弧形「回旋镖」研发大楼（内侧逐层退台、屋顶光伏），中央是木百叶圆楼，
+     东侧两栋白色办公楼（三楼连廊相接）、研究厂房、玻璃车棚，朝 Campus 2.0 一侧是落客环岛与停车场 */
+  ZOFF = CAMPUS3.z0 - 72;
+  try{
+    const dr = mulberry32(3030);
+    const RX0=30, RX1=212, RZ0=72, RZ1=196;           // 本地坐标
+    const clearAbove = (x,z,h=14)=>{ for(let y=4;y<=h;y++) set(x,y,z,B.AIR); };
+    const road = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){ set(x,3,z,B.ASPHALT); clearAbove(x,z); } };
+    const walk = (x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++) if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) set(x,3,z,B.PATH); };
+    const tree = (x,z)=>{ if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR && get(x,5,z)===B.AIR) placeTree(x,z,dr); };
+    const car = (x0,z0,alongX)=>{                       // 与 placeCar 相同，但用本园区自己的随机源；碰撞格换算成世界坐标
+      const col=CAR_PAINTS[Math.floor(dr()*CAR_PAINTS.length)], suv=dr()<0.4;
+      for(let w=0;w<2;w++) for(let l=0;l<5;l++) carCells.add((alongX?x0+l:x0+w)+','+((alongX?z0+w:z0+l)+ZOFF));
+      CARS.push({ x:alongX?x0+2.5:x0+1, z:(alongX?z0+1:z0+2.5)+ZOFF,
+        rot: alongX ? (dr()<0.5?Math.PI/2:-Math.PI/2) : (dr()<0.5?0:Math.PI), col, suv });
+    };
+    const lampPost = (x,z)=>{ if(get(x,4,z)!==B.AIR) return; for(let y=4;y<=8;y++) set(x,y,z,B.STEEL); set(x,9,z,B.YELLOW); placeOutdoorLamp(x+0.5,9.5,z+0.5); };
+
+    // ── 道路：外圈环路（7 格宽、中心虚线）──
+    road(RX0,RX1,RZ0,RZ0+6); road(RX0,RX1,RZ1-6,RZ1); road(RX0,RX0+6,RZ0,RZ1); road(RX1-6,RX1,RZ0,RZ1);
+    for(let x=RX0;x<=RX1;x++) if(x%4<2){ set(x,3,RZ0+3,B.WHITE); set(x,3,RZ1-3,B.WHITE); }
+    for(let z=RZ0;z<=RZ1;z++) if(z%4<2){ set(RX0+3,3,z,B.WHITE); set(RX1-3,3,z,B.WHITE); }
+    // 园区北侧（靠高速公路一侧）的林荫步行道
+    for(let x=RX0+7;x<=RX1-7;x++) for(let z=RZ0+10;z<=RZ0+12;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);
+    for(let x=RX0+12;x<=RX1-10;x+=8){ tree(x,RZ0+8); tree(x+4,RZ0+15); }
+
+    // ── ① 弧形研发大楼（回旋镖形）：中心线 = 南端尖角 → 向北直段 → 圆弧转角 → 向东直段 ──
+    {
+      const pts=[];                                     // 中心线采样点：{x,z,dx,dz,s}
+      const push=(x,z,dx,dz)=>{ const L=Math.hypot(dx,dz); const prev=pts[pts.length-1];
+        pts.push({x,z,dx:dx/L,dz:dz/L,s: prev ? prev.s+Math.hypot(x-prev.x,z-prev.z) : 0}); };
+      for(let z=183;z>=118;z-=0.5) push(56,z,0,-1);
+      for(let a=180;a<=270;a+=1.5){ const r=a*Math.PI/180; push(78+22*Math.cos(r),118+22*Math.sin(r),-Math.sin(r),Math.cos(r)); }
+      for(let x=78.5;x<=130;x+=0.5) push(x,96,1,0);
+      const Lend=pts[pts.length-1].s, HW=8, ST=5;
+      const nAt=(x,z)=>{                                // 该格覆盖几层（内侧每层退 2 格形成退台）
+        let best=null, bd=1e9;
+        for(const q of pts){ const d=(x-q.x)**2+(z-q.z)**2; if(d<bd){ bd=d; best=q; } }
+        const along=(x-best.x)*best.dx+(z-best.z)*best.dz;
+        if((best.s<0.3 && along<-0.5) || (best.s>Lend-0.3 && along>0.5)) return 0;
+        const sd=(x-best.x)*(-best.dz)+(z-best.z)*best.dx;   // >0 = 内侧（东/南）
+        const hw=HW*Math.min(1,best.s/14);                    // 南端收成尖角
+        if(sd<-hw || sd>hw) return 0;
+        return Math.max(0, Math.min(ST, Math.floor((hw-sd)/2)+1));
+      };
+      const X0=46,X1=140,Z0=86,Z1=186;
+      const N=new Map(); const key=(x,z)=>x+','+z;
+      for(let x=X0;x<=X1;x++) for(let z=Z0;z<=Z1;z++){ const n=nAt(x,z); if(n) N.set(key(x,z),n); }
+      const nn=(x,z)=>N.get(key(x,z))||0;
+      for(const [k,n] of N){
+        const [x,z]=k.split(',').map(Number);
+        clearAbove(x,z,SY-1);
+        set(x,3,z,B.TILE);
+        for(let s2=1;s2<=n;s2++) set(x,3+s2*4,z,B.WHITE);
+        const lowNb=Math.min(nn(x+1,z),nn(x-1,z),nn(x,z+1),nn(x,z-1));
+        for(let k2=0;k2<n;k2++){
+          if(lowNb>k2) continue;                        // 这一层四周都还有楼 → 室内
+          for(let y=4+k2*4;y<=6+k2*4;y++) set(x,y,z, ((x*3+z)%7===0 || y===4+k2*4) ? B.WHITE : B.GLASS);
+        }
+        const yTop=3+n*4;
+        if(n===ST){                                       // 屋顶：光伏 + 女儿墙
+          set(x,yTop+1,z, lowNb<ST ? B.WHITE : ((x+z)%5===0 ? B.WHITE : B.SOLAR));
+        }else if(lowNb<n) set(x,yTop+1,z,B.LEAF);          // 退台外沿的种植槽
+        if(lowNb>=n && x%7===0 && z%7===0) for(let s2=0;s2<n;s2++) placeLamp(x+0.5,3+s2*4+3.3,z+0.5);
+      }
+      // 出入口：西翼内侧（朝圆楼）、西翼外侧（朝停车场）、北翼内侧、北翼外侧（朝步行道）
+      doorway(63,65,139,141); doorway(47,49,121,123); doorway(104,106,103,105); doorway(100,102,87,89);
+      stairsZ(52,53,150,ST);
+    }
+    // ── ② 混凝土楼梯塔（竖向玻璃细缝），立在弧楼内侧草坪上 ──
+    for(let x=82;x<=88;x++) for(let z=108;z<=114;z++){
+      clearAbove(x,z,32); set(x,3,z,B.TILE);
+      const edge=(x===82||x===88||z===108||z===114);
+      if(edge) for(let y=4;y<=29;y++) set(x,y,z, (z===114 && (x===84||x===86) && y>=8) ? B.GLASS : B.GRAY);
+      set(x,30,z,B.GRAY);
+    }
+    doorway(84,86,114,114);
+
+    // ── ③ 木百叶圆楼（中央大圆楼）：首层玻璃 + 白色基座，上部木色竖向百叶，屋顶绿篱 + 草坪环 + 圆形天窗 ──
+    const DX=114, DZ=142, DR=15, DST=5, DTOP=3+DST*4;
+    {
+      const inside=(x,z)=>Math.hypot(x-DX,z-DZ)<=DR+0.4;
+      volume(DX-DR-1,DX+DR+1,DZ-DR-1,DZ+DR+1,inside,DST,()=>{},[124,125,137,143]);
+      for(let x=DX-DR-1;x<=DX+DR+1;x++) for(let z=DZ-DR-1;z<=DZ+DR+1;z++){
+        if(!inside(x,z)) continue;
+        const r=Math.hypot(x-DX,z-DZ);
+        const edge=!inside(x+1,z)||!inside(x-1,z)||!inside(x,z+1)||!inside(x,z-1);
+        if(edge){
+          const fin=Math.floor((Math.atan2(z-DZ,x-DX)+Math.PI)*DR*0.9)%2===0;
+          for(let y=4;y<=7;y++) set(x,y,z, y===7 ? B.WHITE : ((x+z)%5===0 ? B.WHITE : B.GLASS));
+          for(let y=8;y<DTOP;y++) set(x,y,z, fin ? B.PLANK : B.GLASS);
+          set(x,DTOP,z,B.WHITE); set(x,DTOP+1,z,B.LEAF);
+        }else if(r<=3.2) set(x,DTOP,z,B.GLASS);
+        else if(r>4.5 && r<=10.5) set(x,DTOP,z,B.GRASS);
+      }
+      doorway(DX-1,DX+1,DZ-DR-1,DZ-DR+1);              // 北门（朝楼梯塔 / 弧楼）
+      doorway(DX-DR-1,DX-DR+1,DZ-1,DZ+1);              // 西门（朝弧楼西翼）
+      stairsZ(124,125,138,DST);
+      // 东南方向的扇形玻璃雨棚
+      for(let x=DX;x<=DX+DR+10;x++) for(let z=DZ;z<=DZ+DR+10;z++){
+        const r=Math.hypot(x-DX,z-DZ), a=Math.atan2(z-DZ,x-DX)*180/Math.PI;
+        if(r<=DR+0.6 || r>DR+8 || a<28 || a>62) continue;
+        set(x,3,z,B.TILE);
+        const rim = r>DR+7 || a<31 || a>59;
+        set(x,8,z, rim ? B.STEEL : B.GLASS);
+        if(rim && r>DR+7 && (x+z)%3===0) for(let y=4;y<=7;y++) set(x,y,z,B.STEEL);
+      }
+      const ca=45*Math.PI/180, sx=Math.round(DX+DR*Math.cos(ca)), sz=Math.round(DZ+DR*Math.sin(ca));
+      for(let x=sx-2;x<=sx;x++) for(let z=sz-2;z<=sz;z++) for(let y=4;y<=6;y++) set(x,y,z,B.AIR);   // 东南主入口
+    }
+    // 落客环岛 + 南向车道
+    const RBX=135, RBZ=164;
+    for(let x=RBX-6;x<=RBX+6;x++) for(let z=RBZ-6;z<=RBZ+6;z++){
+      const r=Math.hypot(x-RBX,z-RBZ);
+      if(r<=6.2){ clearAbove(x,z); set(x,3,z, r<2.4 ? B.GRASS : B.ASPHALT); }
+    }
+    placeTree(RBX,RBZ,dr);
+    road(133,137,RBZ+6,RZ1-7);
+    road(RBX+6,156,RBZ-2,RBZ+2);
+
+    // ── ④ 白色办公楼 A（6 层）与 B（5 层，屋顶光伏 + 绿化边），三楼连廊相接 ──
+    slab30(138,162,100,122,6,[{x0:148,x1:150,z0:122,z1:122,y1:6},{x0:148,x1:150,z0:100,z1:100,y1:6}]);
+    stairsZ(139,140,103,6);
+    slab30(172,200,114,142,5,[{x0:184,x1:186,z0:142,z1:142,y1:6},{x0:172,x1:172,z0:126,z1:128,y1:6}]);
+    for(let x=173;x<=199;x++) for(let z=115;z<=141;z++)
+      if(x===173||x===199||z===115||z===141) set(x,24,z,B.LEAF);              // 屋顶绿化边（先放，楼梯口再把它挖开）
+    stairsZ(173,174,117,5);
+    for(let x=163;x<=171;x++) for(let z=116;z<=120;z++){                      // 三楼连廊
+      clearAbove(x,z,16);
+      set(x,11,z,B.WHITE); set(x,15,z,B.WHITE);
+      if(z===116||z===120) for(let y=12;y<=14;y++) set(x,y,z,B.GLASS);
+    }
+    for(let z=117;z<=119;z++) for(let y=12;y<=14;y++){ set(162,y,z,B.AIR); set(172,y,z,B.AIR); }
+
+    // ── ⑤ 研究厂房：高跨单层，锯齿形屋顶（光伏 + 北向采光玻璃），北面三扇卷帘门 ──
+    {
+      const hx0=168,hx1=200,hz0=86,hz1=106;
+      for(let x=hx0;x<=hx1;x++) for(let z=hz0;z<=hz1;z++){
+        clearAbove(x,z,SY-1); set(x,3,z,B.TILE);
+        const edge=(x===hx0||x===hx1||z===hz0||z===hz1);
+        if(edge) for(let y=4;y<=15;y++) set(x,y,z, y<=5 ? B.GRAY : (y===10||y===15 ? B.WHITE : ((x+z)%6===0 ? B.WHITE : (y>=11&&y<=13 ? B.GLASS : B.WHITE))));
+        const k=(z-hz0)%4;
+        set(x,16,z, k===3 ? B.GLASS : B.SOLAR);
+        if(k===1||k===2) set(x,17,z,B.SOLAR);
+      }
+      for(const dx0 of [172,182,192]) for(let x=dx0;x<=dx0+4;x++) for(let y=4;y<=9;y++) set(x,y,hz0,B.STEEL);   // 卷帘门
+      doorway(183,185,hz1,hz1);
+      for(const [mx,mz] of [[175,92],[175,99],[188,92],[188,99],[194,96]]){     // 室内实验设备
+        for(let x=mx;x<=mx+2;x++) for(let z=mz;z<=mz+2;z++){ set(x,4,z,B.GRAY); set(x,5,z,(x+z)%2?B.STEEL:B.BLUE); }
+      }
+      for(let x=172;x<=196;x+=8) for(let z=90;z<=102;z+=6) placeLamp(x+0.5,14.6,z+0.5);
+    }
+
+    // ── ⑥ 玻璃车棚（东侧，钢柱 + 玻璃顶，下面停车）──
+    for(let x=180;x<=200;x++) for(let z=150;z<=164;z++){
+      clearAbove(x,z); set(x,3,z,B.ASPHALT);
+      set(x,7,z, (x===180||x===200||z===150||z===164) ? B.STEEL : B.GLASS);
+      if((x===180||x===200) && (z-150)%7===0) for(let y=4;y<=6;y++) set(x,y,z,B.STEEL);
+    }
+    for(let x=182;x<=196;x+=3){ if(dr()<0.85) car(x,151,false); if(dr()<0.85) car(x,158,false); }
+
+    // ── ⑦ 停车场：东南大停车场 + 西环路内侧沿路车位 ──
+    for(let x=158;x<=200;x++) for(let z=170;z<=187;z++){ clearAbove(x,z); set(x,3,z,B.ASPHALT); }
+    for(let x=158;x<=200;x+=3){ for(let z=170;z<=174;z++) set(x,3,z,B.WHITE); for(let z=183;z<=187;z++) set(x,3,z,B.WHITE); }
+    for(let x=159;x<=197;x+=3){ if(dr()<0.7) car(x,170,false); if(dr()<0.7) car(x,183,false); }
+    for(let x=160;x<=200;x+=20) lampPost(x,178);
+    for(let x=37;x<=43;x++) for(let z=90;z<=182;z++){ clearAbove(x,z); set(x,3,z,B.ASPHALT); }
+    for(let z=90;z<=182;z+=3) for(let x=38;x<=43;x++) set(x,3,z,B.WHITE);
+    for(let z=91;z<=178;z+=3) if(dr()<0.6) car(38,z,true);
+    for(let z=100;z<=180;z+=26) lampPost(44,z);
+
+    // ── ⑧ 园区步道与绿化 ──
+    walk(100,102,85,86);                                  // 林荫步行道 → 弧楼北门
+    walk(148,150,85,99);                                  // 林荫步行道 → 办公楼 A 北门
+    walk(104,106,106,119); walk(104,115,118,120); walk(113,115,120,DZ-DR-2);   // 弧楼北翼内门 → 楼梯塔旁 → 圆楼北门
+    walk(66,DX-DR-2,139,141);                             // 弧楼西翼内门 → 圆楼西门
+    walk(148,150,123,152); walk(136,150,153,155);         // 办公楼 A 南门 → 雨棚
+    walk(184,186,143,149);                                // 办公楼 B 南门 → 车棚
+    for(let x=44;x<=46;x++) for(let z=121;z<=123;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);
+    // 草坪上的树：弧楼与圆楼之间、园区南侧、厂房周边（避开道路/建筑）
+    for(let i=0;i<70;i++){
+      const x=RX0+8+Math.floor(dr()*(RX1-RX0-16)), z=RZ0+16+Math.floor(dr()*(RZ1-RZ0-24));
+      if(Math.hypot(x-DX,z-DZ)<DR+10) continue;          // 圆楼与雨棚周围留空
+      tree(x,z);
+    }
+    // 西南角的三角形草坪：一圈矮绿篱
+    for(let x=46;x<=60;x++) if(get(x,3,RZ1-8)===B.GRASS && get(x,4,RZ1-8)===B.AIR) set(x,4,RZ1-8,B.LEAF);
+  }finally{ ZOFF = 0; }
+
+  /* ---- 6.95 Campus 3.0 与 Campus 2.0 之间的连接（世界坐标）----
+     一条东西向的园区大道沿旧地图北缘（z -72 – -66）贯通全宽；三处接入 Campus 3.0 南环路（带入口门架），
+     西接停车场、东接 Campus 2.0 ↔ 东翼道路；Campus 2.0 北门的步道过斑马线直达；西侧滞洪湖公园；北缘 E28 高架 */
+  {
+    const pr = mulberry32(3131);
+    const clearAbove=(x,z,h=14)=>{ for(let y=4;y<=h;y++) set(x,y,z,B.AIR); };
+    const road=(x0,x1,z0,z1)=>{ for(let x=x0;x<=x1;x++) for(let z=z0;z<=z1;z++){ set(x,3,z,B.ASPHALT); clearAbove(x,z); } };
+    const {x0:CX0,x1:CX1,z1:CZ1} = CAMPUS3;
+    road(-100,CX1,-72,-66); for(let x=-100;x<=CX1;x++) if(x%4<2) set(x,3,-69,B.WHITE);   // 园区大道
+    for(const [lx0,lx1] of [[CX0,CX0+6],[133,137],[CX1-6,CX1]]){                           // 接入 Campus 3.0 南环路
+      road(lx0,lx1,CZ1+1,-73);
+      for(const gx of [lx0-1,lx1+1]) for(let y=4;y<=10;y++) set(gx,y,-74,B.GRAY);          // 入口门架
+      for(let x=lx0-1;x<=lx1+1;x++){ set(x,11,-74,B.BLUE); set(x,12,-74,B.WHITE); }
+    }
+    road(-95,-89,-65,-39);                                    // 西：接西侧大停车场（x -104 – -71, z -38 – 38）
+    road(55,61,-65,-4);  for(let z=-65;z<=-4;z++) if(z%4<2) set(58,3,z,B.WHITE);   // 东：接 Campus 2.0 ↔ 东翼道路
+    // Campus 2.0 北门步道 → 斑马线 → 大道北侧人行道
+    for(let x=-1;x<=1;x++){
+      for(let z=-65;z<=-26;z++) if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) set(x,3,z,B.PATH);
+      for(let z=-72;z<=-66;z++) if(z%2===0) set(x,3,z,B.WHITE);
+    }
+    for(let x=-100;x<=CX1;x++) for(let z=-75;z<=-73;z++) if(get(x,3,z)===B.GRASS){ set(x,3,z,B.PATH); clearAbove(x,z); }
+    for(let x=-96;x<=CX1-4;x+=12){ if(get(x,3,-63)===B.GRASS && get(x,4,-63)===B.AIR) placeTree(x,-63,pr); }   // 大道南侧行道树
+    // 西侧滞洪湖公园（卫星图西北角的水塘）：椭圆湖 + 环湖步道 + 树
+    {
+      const lx=-42, lz=-140, rx=36, rz=26;
+      for(let x=lx-rx-6;x<=lx+rx+6;x++) for(let z=lz-rz-6;z<=lz+rz+6;z++){
+        const e=Math.hypot((x-lx)/rx,(z-lz)/rz);
+        if(e<=1){ set(x,2,z,B.DIRT); set(x,3,z, pr()<0.04 ? B.LEAF : B.WATER); }
+        else if(e<=1.1) set(x,3,z, B.STONE);
+        else if(e>1.18 && e<=1.3) set(x,3,z,B.PATH);
+      }
+      for(let i=0;i<40;i++){
+        const a=pr()*Math.PI*2, k=1.42+pr()*0.5;
+        const x=Math.round(lx+Math.cos(a)*rx*k), z=Math.round(lz+Math.sin(a)*rz*k);
+        if(get(x,3,z)===B.GRASS && get(x,4,z)===B.AIR) placeTree(x,z,pr);
+      }
+      for(let x=-1;x<=1;x++) for(let z=-180;z<=-76;z++) if(get(x,3,z)===B.GRASS) set(x,3,z,B.PATH);   // 湖东侧的南北步道
+    }
+    // 北缘 E28 高速公路（高架，桥墩之间可以从下面走过）
+    for(let x=WORLD.minX;x<=WORLD.maxX;x++){
+      for(let z=-214;z<=-205;z++){
+        set(x,9,z, (z===-214||z===-205) ? B.GRAY : B.ASPHALT);
+        if(z===-214||z===-205) set(x,10,z,B.GRAY);
+      }
+      if(x%4<2) set(x,9,-210,B.WHITE);
+      if((x-WORLD.minX)%16===0) for(const pz of [-212,-207]) for(let y=4;y<=8;y++) set(x,y,pz,B.GRAY);
+    }
   }
 
   /* ---- 8. 教育信息点（金色方块）---- */
@@ -2815,6 +3061,23 @@ function animateOnsenSteam(dt){
       sp.material.opacity = 0.7*(1-k);
     }
   }
+}
+/* ---- 园区名牌与导航标识：园区上空的大字名牌、入口门架名牌、主要建筑名称 ---- */
+function buildDistrictLabels(){
+  const grp=new THREE.Group(); scene.add(grp);
+  const add=(text,x,y,z,w)=>{
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:galleryLabel(text) }));
+    sp.scale.set(w,w/4,1); sp.position.set(x,y,z); grp.add(sp);
+  };
+  add('ViTrox Campus 2.0', 0.5, 34, 0.5, 12);
+  const Z=z=>z+CAMPUS3.z0-72;                       // Campus 3.0 本地坐标 → 世界坐标
+  add('ViTrox Campus 3.0', 120, 40, Z(140), 14);
+  for(const gx of [33.5,135.5,209.5]) add('⬆ ViTrox Campus 3.0', gx, 14.5, -73.5, 6);   // 三处入口门架
+  add('R&D Building · 研发大楼', 66, 28, Z(112), 7);
+  add('The Drum · 圆楼', 114, 29, Z(142), 6);
+  add('Office A · 办公楼 A', 150, 32, Z(111), 6);
+  add('Office B · 办公楼 B', 186, 28, Z(128), 6);
+  add('Research Hall · 研究厂房', 184, 21, Z(96), 7);
 }
 function buildIactgLabels(){                          // I.A.C.T.G. 柱列的浮空文字牌
   const grp = new THREE.Group(); scene.add(grp);
@@ -5312,7 +5575,7 @@ document.getElementById('btn-reset').addEventListener('click',()=>{
   if(!confirm(t('confirmReset'))) return;
   edits.clear();
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  generate(); markAllDirty(); flushDirty(); buildCarMeshes();
+  generate(); markAllDirty(); flushDirty(); buildCarMeshes(); buildMinimapBg();
   if(net.mode==='host') broadcast({t:'init', edits:[], names:[...netNames], hostId:net.myId,
     cmScores:[[net.myId,{score:cmScore,doneCount:cmDone.size}], ...remoteCM] });
   toast(t('resetDone'));
@@ -5482,6 +5745,7 @@ buildCMBoard();
 buildDiplomaKiosks();
 buildIactgLabels();
 buildOnsenDecor();
+buildDistrictLabels();
 respawn();
 
 const posEl=document.getElementById('pos');
@@ -5505,10 +5769,31 @@ const MM_SX = mmCanvas.width  / (WORLD.maxX-WORLD.minX);
 const MM_SZ = mmCanvas.height / (WORLD.maxZ-WORLD.minZ);
 const mmX = x => (x-WORLD.minX)*MM_SX;
 const mmZ = z => (z-WORLD.minZ)*MM_SZ;
+/* 小地图底图：每个像素取该位置最高方块的颜色（道路/建筑/草地/水面一目了然），世界生成或重置后重画一次 */
+const mmBg=document.createElement('canvas');
+function buildMinimapBg(){
+  const W=mmCanvas.width, H=mmCanvas.height;
+  mmBg.width=W; mmBg.height=H;
+  const g=mmBg.getContext('2d'), img=g.createImageData(W,H);
+  const COL={[B.GRASS]:[58,112,50],[B.LEAF]:[38,88,40],[B.BLOSSOM]:[200,140,170],[B.WATER]:[50,110,190],[B.ONSEN]:[120,190,180],
+    [B.ASPHALT]:[45,47,52],[B.PATH]:[170,150,110],[B.TILE]:[160,162,168],[B.SOLAR]:[60,72,120],[B.GLASS]:[150,190,215]};
+  for(let py=0;py<H;py++) for(let px=0;px<W;px++){
+    const x=Math.floor(WORLD.minX+(px+0.5)/MM_SX), z=Math.floor(WORLD.minZ+(py+0.5)/MM_SZ);
+    let y=SY-1; while(y>0 && (get(x,y,z)===B.AIR)) y--;
+    const c=COL[get(x,y,z)] || [205,208,212];
+    const i=(py*W+px)*4; img.data[i]=c[0]; img.data[i+1]=c[1]; img.data[i+2]=c[2]; img.data[i+3]=200;
+  }
+  g.putImageData(img,0,0);
+  g.font='bold 9px sans-serif'; g.textAlign='center';
+  for(const [lbl,x,z] of [['Campus 2.0',0,42],['Campus 3.0 · East',112,30],['Campus 3.0',121,CAMPUS3.z0+(CAMPUS3.z1-CAMPUS3.z0)*0.5]]){
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillText(lbl,mmX(x)+1,mmZ(z)+1);
+    g.fillStyle='#fff'; g.fillText(lbl,mmX(x),mmZ(z));
+  }
+}
 function drawMinimap(){
   const W=mmCanvas.width, H=mmCanvas.height;
   mmCtx.clearRect(0,0,W,H);
-  mmCtx.fillStyle='rgba(15,22,34,.55)'; mmCtx.fillRect(0,0,W,H);
+  mmCtx.drawImage(mmBg,0,0);
   mmCtx.strokeStyle='rgba(255,255,255,.3)'; mmCtx.lineWidth=1;
   mmCtx.beginPath();                                        // 中央圆形庭院，作为方位参照
   mmCtx.ellipse(mmX(0),mmZ(0),25.5*MM_SX,25.5*MM_SZ,0,0,Math.PI*2);
@@ -5530,6 +5815,8 @@ function drawMinimap(){
   mmCtx.beginPath(); mmCtx.moveTo(4,0); mmCtx.lineTo(-3,2.6); mmCtx.lineTo(-3,-2.6); mmCtx.closePath(); mmCtx.fill();
   mmCtx.restore();
 }
+
+buildMinimapBg();                                // 世界已生成（初始化在本段之前执行）
 
 /* ---- 指南针：顶部水平刻度条，随视角左右滚动，中央固定指针=当前朝向 ---- */
 const compassCanvas=document.getElementById('compass');
