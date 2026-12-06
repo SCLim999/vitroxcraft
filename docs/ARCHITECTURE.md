@@ -115,4 +115,6 @@ Geometry count fell ~35% (avatars share box geometries and colour materials). Dr
 
 **Perf note:** after merging Campus 3.0 (world roughly 2.2× larger) the same three camera spots read 882/292/1289 draw calls and 0.80M/0.28M/1.06M triangles, so they are no longer comparable with the table above.
 
-**Known gaps:** the engine, NPC manager and networking remain in `index.html`; there is no LOD; most buildings outside the computer room got no new signage or interior decoration.
+**Remaining-items pass:** wardrobe gained an accessory slot (glasses, headphones, cap, crown; synced online and shown on the isometric avatar); outdoor location signs (entrance, courtyard, court, fish-pond, Education, Sakura, lab building) that follow the language; NPC LOD (hidden beyond 120 cells, name tags beyond 45); on touch devices the pixel ratio is capped at 1.5 and grass/flower density halved; the avatar factory moved to `src/characters/AvatarFactory.js` (index.html −140 lines). Bug found while checking the isometric view after the Campus 3.0 merge: the altitude fog from Campus 3.0 overrode the isometric fog and washed the scene out; it is now skipped in `?view=iso`.
+
+**Known gaps:** the engine, scene/world/terrain managers, NPC manager and networking are still in `index.html`; no real-time shadows; interiors outside Computer Room 2 got no new decoration; mobile performance was reduced by settings but never measured on a real phone; the 84 quiz questions in Chinese and Malay have not been reviewed by a native speaker.

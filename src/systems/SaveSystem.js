@@ -28,7 +28,7 @@ export function defaultProfile() {
     achievements: {},        // id -> timestamp
     learning: {},            // labId -> { answered:{qid:{ok,tries}}, completed:ts|null }
     daily: { date: '', ids: [] },
-    appearance: { shirt: 0x0074ba, skin: 0xf0c8a0, hair: 0x4a3220, style: 'm' },
+    appearance: { shirt: 0x0074ba, skin: 0xf0c8a0, hair: 0x4a3220, style: 'm', acc: 'none' },
     hotbar: null,
     inventory: { owned: {} },     // cosmetics bought with coins: 'slot:id' -> timestamp
     stats: { playSeconds: 0 },
