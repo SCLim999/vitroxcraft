@@ -12,7 +12,7 @@ const rig = () => { const bus = new EventBus(), save = new SaveSystem(mem()), pr
 test('wardrobe data: ids unique, first item of every slot is free, hex values valid', () => {
   for (const [slot, list] of Object.entries(WARDROBE)) {
     assert.equal(new Set(list.map(i => i.id)).size, list.length); assert.equal(list[0].cost, 0, slot);
-    for (const it of list) { assert.ok(it.cost >= 0); if (slot !== 'style') assert.ok(Number.isInteger(it.hex) && it.hex <= 0xffffff); }
+    for (const it of list) { assert.ok(it.cost >= 0); if (slot !== 'style' && slot !== 'acc') assert.ok(Number.isInteger(it.hex) && it.hex <= 0xffffff); }
   }
 });
 test('free items are owned from the start, paid ones are not', () => {
@@ -49,8 +49,8 @@ test('hotbar: default, assignment, persistence, bounds', () => {
   inv.resetHotbar(); assert.deepEqual(inv.hotbar(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 test('sanitizeLook rejects hostile network data', () => {
-  const fb = { shirt: 1, skin: 2, hair: 3, style: 'm' };
+  const fb = { shirt: 1, skin: 2, hair: 3, style: 'm', acc: 'none' };
   assert.deepEqual(sanitizeLook(null, fb), fb);
   assert.deepEqual(sanitizeLook({ shirt: '<script>', skin: -5, hair: 1e12, style: { x: 1 } }, fb), fb);
-  assert.deepEqual(sanitizeLook({ shirt: 0xff0000, skin: 0x00ff00, hair: 0x0000ff, style: 'f' }, fb), { shirt: 0xff0000, skin: 0x00ff00, hair: 0x0000ff, style: 'f' });
+  assert.deepEqual(sanitizeLook({ shirt: 0xff0000, skin: 0x00ff00, hair: 0x0000ff, style: 'f', acc: 'cap' }, fb), { shirt: 0xff0000, skin: 0x00ff00, hair: 0x0000ff, style: 'f', acc: 'cap' });
 });

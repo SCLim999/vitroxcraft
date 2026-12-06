@@ -28,20 +28,28 @@ export const WARDROBE = {
     { id: 'm', cost: 0, name: T('短发', 'Short hair', 'Rambut pendek') },
     { id: 'f', cost: 0, name: T('长发', 'Long hair', 'Rambut panjang') },
   ],
+  acc: [
+    { id: 'none',    cost: 0,   icon: '✖',  name: T('无', 'None', 'Tiada') },
+    { id: 'glasses', cost: 50,  icon: '👓', name: T('眼镜', 'Glasses', 'Cermin mata') },
+    { id: 'phones',  cost: 70,  icon: '🎧', name: T('耳机', 'Headphones', 'Fon kepala') },
+    { id: 'cap',     cost: 90,  icon: '🧢', name: T('蓝色棒球帽', 'Blue cap', 'Topi biru') },
+    { id: 'crown',   cost: 150, icon: '👑', name: T('金色王冠', 'Gold crown', 'Mahkota emas') },
+  ],
 };
+export const ACCESSORIES = WARDROBE.acc.map(a => a.id);
 
 /** Which wardrobe slot each appearance field comes from. */
-export const SLOT_OF = { shirt: 'shirt', skin: 'skin', hair: 'hair', style: 'style' };
+export const SLOT_OF = { shirt: 'shirt', skin: 'skin', hair: 'hair', style: 'style', acc: 'acc' };
 
 export const itemKey = (slot, id) => `${slot}:${id}`;
 export const findItem = (slot, id) => WARDROBE[slot]?.find(i => i.id === id) ?? null;
 /** Find the wardrobe item matching a stored hex / style id. */
-export const itemByValue = (slot, value) => WARDROBE[slot]?.find(i => (slot === 'style' ? i.id === value : i.hex === value)) ?? null;
+export const itemByValue = (slot, value) => WARDROBE[slot]?.find(i => (slot === 'style' || slot === 'acc' ? i.id === value : i.hex === value)) ?? null;
 export const valueOf = item => item.hex ?? item.id;
 
 /** Remote-player look validation (network input is untrusted). */
 export function sanitizeLook(look, fallback) {
   const col = (v, d) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : d);
   const L = look && typeof look === 'object' ? look : {};
-  return { shirt: col(L.shirt, fallback.shirt), skin: col(L.skin, fallback.skin), hair: col(L.hair, fallback.hair), style: L.style === 'f' ? 'f' : 'm' };
+  return { shirt: col(L.shirt, fallback.shirt), skin: col(L.skin, fallback.skin), hair: col(L.hair, fallback.hair), style: L.style === 'f' ? 'f' : 'm', acc: ACCESSORIES.includes(L.acc) ? L.acc : 'none' };
 }

@@ -80,13 +80,13 @@ export class InventoryUI {
     prev.querySelector('small').textContent = I.wardHint;
     wrap.appendChild(prev);
     const opts = document.createElement('div'); opts.className = 'vx-wopts';
-    for (const slot of ['shirt', 'skin', 'hair', 'style']) {
+    for (const slot of ['shirt', 'skin', 'hair', 'style', 'acc']) {
       const row = document.createElement('div'); row.className = 'vx-wrow'; row.innerHTML = `<h4>${I['slot_' + slot]}</h4><div></div>`;
       for (const it of WARDROBE[slot]) {
         const owned = this.inventory.isOwned(slot, it.id), eq = this.inventory.isEquipped(slot, it.id);
         const b = document.createElement('button'); b.className = 'vx-sw' + (eq ? ' on' : '') + (owned ? '' : ' locked');
-        if (slot === 'style') b.textContent = (it.id === 'm' ? '👦 ' : '👧 ') + tr(it.name, lang); else b.style.background = hex(it.hex);
-        if (slot !== 'style') b.title = it.name ? tr(it.name, lang) : '';
+        if (slot === 'style') b.textContent = (it.id === 'm' ? '👦 ' : '👧 ') + tr(it.name, lang); else if (slot === 'acc') b.textContent = it.icon + ' ' + tr(it.name, lang); else b.style.background = hex(it.hex);
+        if (slot !== 'style' && slot !== 'acc') b.title = it.name ? tr(it.name, lang) : '';
         if (!owned) { const pr = document.createElement('u'); pr.textContent = `🪙${it.cost}`; b.appendChild(pr); }
         b.addEventListener('click', () => {
           if (!owned) { const r = this.inventory.buy(slot, it.id); if (r === 'poor') { this.#flash(I.poor); return; } if (r !== 'ok') return; }
