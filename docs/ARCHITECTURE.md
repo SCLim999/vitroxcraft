@@ -111,4 +111,8 @@ Geometry count fell ~35% (avatars share box geometries and colour materials). Dr
 
 **Tests (all passing):** unit 38, regression 21 (+22 touch), progression 27, academy 22, inventory 10.
 
-**Known gaps:** the top-centre info chip still uses the old cream style; trees, textures and building signage were not re-authored; the engine, NPC manager and networking remain in `index.html`.
+**Gap-closing pass:** the info chip, prompt, toast and hotbar now use the ViTrox tokens; trees come in four shapes chosen by a position hash (no extra `rand()` calls, so the rest of the world generates unchanged); grass, stone, plank and concrete textures got a detail layer; Computer Room 2 has a "Computing Learning Academy" banner, plants and a whiteboard wall.
+
+**Perf note:** after merging Campus 3.0 (world roughly 2.2× larger) the same three camera spots read 882/292/1289 draw calls and 0.80M/0.28M/1.06M triangles, so they are no longer comparable with the table above.
+
+**Known gaps:** the engine, NPC manager and networking remain in `index.html`; there is no LOD; most buildings outside the computer room got no new signage or interior decoration.

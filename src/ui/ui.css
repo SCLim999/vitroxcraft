@@ -184,3 +184,14 @@ body.ad-mode #vx-profile, body.ad-mode #vx-tracker, body.ad-mode #vx-notify, bod
 .vx-flash { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--vx-navy); color: #fff; padding: 8px 16px; border-radius: 10px; font-weight: 700; box-shadow: var(--vx-shadow); }
 .vx-sheet { position: relative; }
 @media (max-width: 700px) { .vx-ward { grid-template-columns: 1fr; } }
+
+
+/* ---- HUD pieces restyled to the ViTrox tokens (overrides the legacy cream/Minecraft-grey block in index.html) ---- */
+#chip, #prompt, #toast { background: var(--vx-glass); color: var(--vx-ink); border: 0; border-left: 4px solid var(--vx-cyan); border-radius: var(--vx-r); box-shadow: var(--vx-shadow); font-family: var(--vx-font); font-weight: 600; backdrop-filter: blur(6px); }
+#chip b { color: var(--vx-blue); }
+#prompt kbd { background: var(--vx-blue); color: #fff; border-radius: 5px; padding: 1px 6px; }
+#toast { border-left-color: var(--vx-gold); }
+#hotbar { background: rgba(11, 42, 74, .82); border: 2px solid rgba(255, 255, 255, .25); border-radius: 14px; box-shadow: var(--vx-shadow); backdrop-filter: blur(6px); }
+.slot { background: rgba(255, 255, 255, .12); border: 2px solid rgba(255, 255, 255, .22); border-radius: 8px; }
+.slot canvas { border-radius: 5px; }
+.slot.sel { border: 2px solid var(--vx-cyan); outline: 0; box-shadow: 0 0 0 3px rgba(34, 211, 238, .4); }
